@@ -4486,12 +4486,14 @@ async function handleCloudAuthChange({ event, user }) {
   if (!cloudUser) {
     cloudLoadedUserId = null;
     setSyncStatus('idle', CRepoSupabase.configured() ? '☁ 로그인하면 여러 기기에서 자동 동기화됩니다' : 'Supabase 프로젝트 설정 필요 · 현재는 로컬 저장');
+    renderScoreLibrary();
     if(requestedScorePath)await openRequestedScore();
     return;
   }
   if (cloudLoadedUserId === cloudUser.id && event !== 'USER_UPDATED') return;
   cloudLoadedUserId = cloudUser.id;
   await syncCloudAccount();
+  renderScoreLibrary();
   await openRequestedScore();
 }
 
