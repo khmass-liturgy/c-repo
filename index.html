@@ -1969,9 +1969,15 @@ function ensureScoreLibrary() {
   const safeFiles=state.scoreLibrary.files.filter(file=>file&&typeof file.id==='string'&&typeof file.path==='string'&&typeof file.categoryId==='string');
   if(safeCategories.length!==state.scoreLibrary.categories.length) { state.scoreLibrary.categories=safeCategories; changed=true; }
   if(safeFiles.length!==state.scoreLibrary.files.length) { state.scoreLibrary.files=safeFiles; changed=true; }
-  safeCategories.forEach(category=>{
-    if(typeof category.khcgPublic!=='boolean') { category.khcgPublic=true; changed=true; }
-  });
+  if(state.scoreLibrary.privacyModeVersion!==1) {
+    safeCategories.forEach(category=>{ category.khcgPublic=false; });
+    state.scoreLibrary.privacyModeVersion=1;
+    changed=true;
+  } else {
+    safeCategories.forEach(category=>{
+      if(category.khcgPublic!==false) { category.khcgPublic=false; changed=true; }
+    });
+  }
   return changed;
 }
 
@@ -2986,6 +2992,10 @@ function renderScoreLibrary() {
   const container=document.getElementById('scoreLibraryContainer');
   if(!container)return;
   ensureScoreLibrary();
+  if(khcgScorePickerMode) {
+    container.innerHTML='<div class="score-library-empty"><h2>악보 공개 공유가 꺼져 있습니다</h2><p>자료실 악보는 계정 소유자만 볼 수 있습니다.</p></div>';
+    return;
+  }
   const library=state.scoreLibrary, categories=library.categories, files=library.files;
   const displayedCategories=khcgScorePickerMode?categories.filter(category=>category.khcgPublic):categories;
   const displayedCategoryIds=new Set(displayedCategories.map(category=>category.id));
@@ -3016,14 +3026,14 @@ function renderScoreLibrary() {
   }).join('');
   const mainContent=selected?`<div class="score-library-panel-head">
       <h3>${practiceEscape(selected.name)}</h3>
-      ${khcgScorePickerMode?'':`<div class="score-library-actions"><button class="btn-ghost" type="button" data-library-action="toggle-khcg">${selected.khcgPublic?'🌐 KHCG 공개 허용됨 · 해제':'🔒 KHCG 공개 허용'}</button><button class="btn-ghost" type="button" data-library-action="rename">이름 변경</button><button class="btn-ghost concert-delete" type="button" data-library-action="delete-category">카테고리 삭제</button></div>`}
+      <div class="score-library-actions"><button class="btn-ghost" type="button" data-library-action="rename">이름 변경</button><button class="btn-ghost concert-delete" type="button" data-library-action="delete-category">카테고리 삭제</button></div>
     </div>
-    ${khcgScorePickerMode?'':`<div class="score-hint" style="margin:8px 0 12px">공개 허용 카테고리의 악보만 KHCG 선택창에 표시됩니다. 실제 공개 링크는 KHCG 악보함에 선택해 저장한 곡에만 적용됩니다.</div>`}
-    ${khcgScorePickerMode?'':`<div class="score-library-upload">
+    <div class="score-hint" style="margin:8px 0 12px">악보는 비공개로 저장되며 로그인한 본인 계정에서만 열 수 있습니다. 외부 공유는 꺼져 있습니다.</div>
+    <div class="score-library-upload">
       <input class="score-file-input" id="scoreLibraryFileInput" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple>
       <label class="score-file-label" for="scoreLibraryFileInput">＋ 이 카테고리에 악보 올리기 (여러 파일 선택 가능)</label>
       <span class="score-file-meta" id="scoreLibraryUploadStatus">PDF·이미지 파일을 한 번에 여러 개 선택할 수 있습니다. (파일당 최대 20MB)</span>
-    </div>`}
+    </div>
     <div class="score-library-list">${fileRows||'<div class="score-library-empty">이 카테고리에 악보가 없습니다.</div>'}</div>`:
     `<div class="score-library-empty">${khcgScorePickerMode?(displayedCategories.length?'왼쪽에서 KHCG 공개 카테고리를 선택하세요.':(categories.length?'KHCG에 공개 허용된 카테고리가 없습니다. c-repo 자료실에서 공개 허용을 켜주세요.':'먼저 자료실 카테고리를 만든 뒤 악보 파일을 올려주세요.')):(categories.length?'왼쪽에서 카테고리를 선택하세요.':'먼저 자료실 카테고리를 만든 뒤 악보 파일을 올려주세요.')}</div>`;
   container.innerHTML=`<div class="score-library-topline"><div><h2>${khcgScorePickerMode?'khcg 악보함에 가져올 악보 선택':'악보 자료실'}</h2><p>${khcgScorePickerMode?'공개 허용된 카테고리에서 악보를 고르고 ‘악보함에 선택’을 누르세요.':'카테고리별로 악보 파일을 모아두고, 태블릿에서 바로 열어 연주할 수 있습니다.'}</p></div>${khcgScorePickerMode?'':'<button class="btn-primary" type="button" data-library-action="new-category">＋ 카테고리 만들기</button>'}</div>
@@ -3032,7 +3042,6 @@ function renderScoreLibrary() {
     scoreLibrarySelectedCategoryId=button.dataset.libraryCategory; renderScoreLibrary();
   }));
   container.querySelector('[data-library-action="new-category"]')?.addEventListener('click',()=>openScoreLibraryCategoryModal());
-  container.querySelector('[data-library-action="toggle-khcg"]')?.addEventListener('click',()=>toggleScoreLibraryKhcgPublic(selected?.id));
   container.querySelector('[data-library-action="rename"]')?.addEventListener('click',()=>openScoreLibraryCategoryModal(selected?.id));
   container.querySelector('[data-library-action="delete-category"]')?.addEventListener('click',()=>deleteScoreLibraryCategory(selected?.id));
   const uploadInput=document.getElementById('scoreLibraryFileInput');
@@ -4237,10 +4246,11 @@ async function signOutCloud() {
 function applyCloudPayload(payload) {
   if (!validPracticePayload(payload)) throw new Error('저장된 데이터 형식이 올바르지 않습니다.');
   cloudApplyingRemote = true;
+  let scorePrivacyUpdated=false;
   try {
     categories = payload.categories;
     state = payload.state;
-    ensureScoreLibrary();
+    scorePrivacyUpdated=ensureScoreLibrary();
     fillDefaultDurations();
     ensureConcertPlans();
     seedPracticeNotes();
@@ -4249,6 +4259,7 @@ function applyCloudPayload(payload) {
   } finally {
     cloudApplyingRemote = false;
   }
+  return scorePrivacyUpdated;
 }
 
 async function syncCloudAccount() {
@@ -4258,7 +4269,8 @@ async function syncCloudAccount() {
   try {
     const remote = await CRepoSupabase.load();
     if (remote?.payload) {
-      applyCloudPayload(remote.payload);
+      const scorePrivacyUpdated=applyCloudPayload(remote.payload);
+      if(scorePrivacyUpdated) await CRepoSupabase.save({ categories, state });
     } else {
       await CRepoSupabase.save({ categories, state });
     }
@@ -4342,3 +4354,4 @@ initializeSupabaseSync();
 </script>
 </body>
 </html>
+
