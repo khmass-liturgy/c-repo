@@ -127,6 +127,37 @@
     if (error) throw error;
   }
 
+  async function listActiveScoreShares(paths) {
+    if (!currentUser) throw new Error('Supabase 계정에 로그인한 뒤 링크를 관리해주세요.');
+    if (!Array.isArray(paths) || paths.length === 0) return [];
+    const { data, error } = await getClient().from('score_shares')
+      .select('id,score_path,created_at')
+      .in('score_path', paths)
+      .is('revoked_at', null);
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function replaceScoreShare(path) {
+    if (!currentUser) throw new Error('Supabase 계정에 로그인한 뒤 링크를 만들어주세요.');
+    const { data, error } = await getClient().functions.invoke('shared-score', {
+      body: { action: 'create', scorePath: path }
+    });
+    if (error) throw error;
+    if (!data?.id || !data?.token) throw new Error('공유 링크를 저장하지 못했습니다.');
+    return { ...data, score_path: path };
+  }
+
+  async function revokeScoreShare(id) {
+    if (!currentUser) throw new Error('Supabase 계정에 로그인한 뒤 링크를 폐기해주세요.');
+    const { error } = await getClient().from('score_shares')
+      .update({ revoked_at: new Date().toISOString() })
+      .eq('id', id)
+      .eq('owner_id', currentUser.id)
+      .is('revoked_at', null);
+    if (error) throw error;
+  }
+
   function dispose() {
     authSubscription?.unsubscribe();
     authSubscription = null;
@@ -134,6 +165,7 @@
 
   root.CRepoSupabase = Object.freeze({
     configured, init, user, signInWithPassword, resetPassword, updatePassword, signOut, load, save,
-    uploadScore, createScoreUrl, deleteScore, dispose
+    uploadScore, createScoreUrl, deleteScore, listActiveScoreShares, replaceScoreShare, revokeScoreShare, dispose
   });
 })(window);
+
