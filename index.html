@@ -335,6 +335,7 @@ html.score-request-loading .direct-score-loading { display:flex; }
   .score-viewer-title { font-size:13px; }
   .score-viewer-button { min-width:46px; min-height:46px; }
   .score-file-open, .score-file-label, .score-file-delete { min-height:46px; }
+  .score-share-button { min-height:46px; }
 }
 
 /* ── 셋리스트 카테고리 표시 ── */
@@ -610,6 +611,12 @@ html.score-request-loading .direct-score-loading { display:flex; }
 .score-library-item-meta { margin-top:4px; color:var(--muted); font-size:12px; }
 .score-library-item-actions { display:flex; align-items:center; justify-content:flex-end; gap:6px; flex-wrap:wrap; }
 .score-library-item-actions .form-select { min-width:130px; max-width:180px; font-size:13px; }
+.score-share-status { color:var(--muted); font-size:12px; white-space:nowrap; }
+.score-share-button { min-height:40px; padding:7px 10px; border:1px solid var(--gold); border-radius:3px; color:var(--gold); background:rgba(138,109,62,.1); font:400 13px 'Noto Sans KR',sans-serif; cursor:pointer; }
+.score-share-button:disabled { opacity:.55; cursor:wait; }
+.score-share-revoke { border-color:var(--border); color:var(--muted); background:transparent; }
+.score-share-url { width:100%; color:#342719; background:#fff; border:1px solid var(--border); padding:11px; font:13px ui-monospace,monospace; }
+.score-share-copy-note { color:var(--muted); font-size:13px; line-height:1.55; }
 .score-library-empty { padding:24px 12px; color:var(--muted); text-align:center; line-height:1.7; }
 @media (max-width:700px) {
   .tab-bar { overflow-x:auto; scrollbar-width:thin; }
@@ -1676,6 +1683,17 @@ html.score-request-loading .direct-score-loading { display:flex; }
     </div>
   </div>
 </div>
+<div class="modal-overlay" id="scoreShareLinkModal" onclick="if(event.target===this)closeScoreShareLinkModal()">
+  <div class="modal" style="max-width:500px">
+    <div class="modal-title">비공개 악보 링크</div>
+    <p class="score-share-copy-note">이 링크를 받은 사람은 로그인 없이 악보를 볼 수 있습니다. 링크가 전달된 사람은 다시 공유할 수도 있습니다. 자료실에서 링크를 폐기하면 바로 열 수 없게 됩니다.</p>
+    <input class="score-share-url" id="scoreShareLinkValue" type="text" readonly aria-label="비공개 악보 링크">
+    <div class="modal-footer"><div></div><div class="footer-right">
+      <button class="btn-ghost" type="button" onclick="closeScoreShareLinkModal()">닫기</button>
+      <button class="btn-primary" type="button" onclick="copyScoreShareLink()">링크 복사</button>
+    </div></div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
@@ -1953,6 +1971,11 @@ let performanceTimerRunning=false, performanceTimerElapsedMs=0, performanceTimer
 let scoreWakeLock=null;
 let scoreLibrarySelectedCategoryId='all';
 let editingScoreLibraryCategoryId=null;
+let scoreLibraryShareStatusKey='';
+let scoreLibraryShareLoadingKey='';
+let scoreLibraryShareError='';
+let scoreLibraryActiveShares=new Map();
+let scoreShareCreationInProgress=new Set();
 const cRepoUrlParams=new URLSearchParams(location.search);
 const khcgScorePickerMode=cRepoUrlParams.get('picker')==='khcg';
 const requestedScorePath=cRepoUrlParams.get('scorePath')||'';
@@ -2988,6 +3011,113 @@ async function openRequestedScore() {
   await openStoredScore(file.path,file.fileName,file.mimeType,file.title);
 }
 
+function currentScoreShareStatusKey() {
+  const paths=(state.scoreLibrary?.files||[]).map(file=>file.path).sort();
+  return `${cloudUser?.id||'signed-out'}:${paths.join('|')}`;
+}
+
+async function refreshScoreLibraryShareStatus(force=false) {
+  const key=currentScoreShareStatusKey();
+  const paths=(state.scoreLibrary?.files||[]).map(file=>file.path);
+  if(!cloudUser) {
+    scoreLibraryActiveShares=new Map();
+    scoreLibraryShareError='';
+    scoreLibraryShareLoadingKey='';
+    scoreLibraryShareStatusKey=key;
+    return;
+  }
+  if(!paths.length) {
+    scoreLibraryActiveShares=new Map();
+    scoreLibraryShareError='';
+    scoreLibraryShareLoadingKey='';
+    scoreLibraryShareStatusKey=key;
+    return;
+  }
+  if(!force&&(scoreLibraryShareStatusKey===key||scoreLibraryShareLoadingKey===key))return;
+  scoreLibraryShareLoadingKey=key;
+  try {
+    const shares=await CRepoSupabase.listActiveScoreShares(paths);
+    if(currentScoreShareStatusKey()!==key)return;
+    scoreLibraryActiveShares=new Map(shares.map(share=>[share.score_path,share]));
+    scoreLibraryShareError='';
+    scoreLibraryShareStatusKey=key;
+  } catch(error) {
+    if(currentScoreShareStatusKey()!==key)return;
+    scoreLibraryShareError=error?.message||'링크 상태를 불러오지 못했습니다.';
+    scoreLibraryShareStatusKey=key;
+  } finally {
+    if(scoreLibraryShareLoadingKey===key)scoreLibraryShareLoadingKey='';
+  }
+  renderScoreLibrary();
+}
+
+function showScoreShareLinkModal(url) {
+  const input=document.getElementById('scoreShareLinkValue');
+  input.value=url;
+  document.getElementById('scoreShareLinkModal').classList.add('open');
+  input.focus(); input.select();
+}
+
+function closeScoreShareLinkModal() {
+  document.getElementById('scoreShareLinkModal')?.classList.remove('open');
+}
+
+async function copyScoreShareLink() {
+  const input=document.getElementById('scoreShareLinkValue');
+  if(!input?.value)return;
+  input.focus(); input.select();
+  try {
+    await navigator.clipboard.writeText(input.value);
+    showToast('비공개 악보 링크를 복사했습니다');
+  } catch(error) {
+    showToast('링크를 선택했습니다. 길게 눌러 복사해주세요');
+  }
+}
+
+async function createPrivateScoreLink(fileId) {
+  const file=state.scoreLibrary.files.find(item=>item.id===fileId);
+  if(!file)return;
+  if(!cloudUser||!CRepoSupabase.configured()) { showToast('먼저 Supabase 계정에 로그인해주세요'); return; }
+  if(scoreShareCreationInProgress.has(fileId))return;
+  scoreShareCreationInProgress.add(fileId);
+  document.querySelectorAll('[data-share-create]').forEach(button=>{
+    if(button.dataset.shareCreate===fileId)button.disabled=true;
+  });
+  try {
+    const share=await CRepoSupabase.replaceScoreShare(file.path);
+    const token=share.token;
+    scoreLibraryActiveShares.set(file.path,share);
+    scoreLibraryShareError='';
+    scoreLibraryShareStatusKey=currentScoreShareStatusKey();
+    renderScoreLibrary();
+    const baseUrl=String(window.C_REPO_SUPABASE?.url||'').replace(/\/$/,'');
+    showScoreShareLinkModal(`${baseUrl}/functions/v1/shared-score?token=${token}`);
+  } catch(error) {
+    showToast(error?.message||'비공개 링크를 만들지 못했습니다');
+  } finally {
+    scoreShareCreationInProgress.delete(fileId);
+    renderScoreLibrary();
+  }
+}
+
+function revokePrivateScoreLink(fileId) {
+  const file=state.scoreLibrary.files.find(item=>item.id===fileId);
+  const share=file&&scoreLibraryActiveShares.get(file.path);
+  if(!file||!share)return;
+  openConfirm(`<strong>${practiceEscape(file.title||file.fileName||'악보')}</strong>의 공유 링크를 폐기할까요? 기존 링크는 바로 열리지 않게 됩니다.`,async()=>{
+    closeConfirm();
+    try {
+      await CRepoSupabase.revokeScoreShare(share.id);
+      scoreLibraryActiveShares.delete(file.path);
+      scoreLibraryShareStatusKey=currentScoreShareStatusKey();
+      renderScoreLibrary();
+      showToast('비공개 링크를 폐기했습니다');
+    } catch(error) {
+      showToast(error?.message||'공유 링크를 폐기하지 못했습니다');
+    }
+  });
+}
+
 function renderScoreLibrary() {
   const container=document.getElementById('scoreLibraryContainer');
   if(!container)return;
@@ -3008,16 +3138,30 @@ function renderScoreLibrary() {
     ...displayedCategories.map(category=>`<button class="score-library-category${selected?.id===category.id?' active':''}" type="button" data-library-category="${practiceEscape(category.id)}">${practiceEscape(category.name)}${khcgScorePickerMode?'':' · '+(category.khcgPublic?'🌐':'🔒')} <span>${counts.get(category.id)||0}</span></button>`)].join('');
   const visibleFiles=displayedFiles.filter(file=>scoreLibrarySelectedCategoryId==='all'||file.categoryId===scoreLibrarySelectedCategoryId)
     .sort((a,b)=>String(b.uploadedAt||'').localeCompare(String(a.uploadedAt||'')));
+  const shareStatusKey=currentScoreShareStatusKey();
+  const shareStatusReady=scoreLibraryShareStatusKey===shareStatusKey;
+  const shareStatusPending=scoreLibraryShareLoadingKey===shareStatusKey;
   const fileRows=visibleFiles.map(file=>{
     const category=categories.find(item=>item.id===file.categoryId);
     const categoryOptions=categories.filter(item=>item.id!==file.categoryId)
       .map(item=>`<option value="${practiceEscape(item.id)}">${practiceEscape(item.name)}</option>`).join('');
     const date=file.uploadedAt?new Date(file.uploadedAt).toLocaleDateString('ko-KR'):'날짜 정보 없음';
+    const activeShare=scoreLibraryActiveShares.get(file.path);
+    const shareActions=khcgScorePickerMode?'':!cloudUser
+      ?'<button class="score-share-button" type="button" disabled>🔒 로그인 후 링크 생성</button>'
+      :!shareStatusReady
+        ?(scoreLibraryShareError
+          ?'<button class="score-share-button" type="button" data-share-refresh>링크 상태 다시 확인</button>'
+          :`<button class="score-share-button" type="button" disabled>${shareStatusPending?'링크 상태 확인 중…':'링크 상태 확인 중…'}</button>`)
+        :activeShare
+          ?`<span class="score-share-status">🔗 링크 사용 중</span><button class="score-share-button" type="button" title="이전 링크를 폐기하고 새 링크를 만듭니다" data-share-create="${practiceEscape(file.id)}">링크 재발급</button><button class="score-share-button score-share-revoke" type="button" data-share-revoke="${practiceEscape(file.id)}">폐기</button>`
+          :`<button class="score-share-button" type="button" data-share-create="${practiceEscape(file.id)}">비공개 링크 만들기</button>`;
     return `<article class="score-library-item">
       <div><div class="score-library-item-title">${practiceEscape(file.title||file.fileName||'이름 없는 악보')}</div>
         <div class="score-library-item-meta">${practiceEscape(category?.name||'카테고리 없음')} · ${practiceEscape(file.fileName||'')} · ${formatScoreFileSize(file.size)} · ${practiceEscape(date)}</div></div>
       <div class="score-library-item-actions">
         <button class="score-file-open" type="button" data-library-open="${practiceEscape(file.id)}">📖 열기</button>
+        ${shareActions}
         ${khcgScorePickerMode?`<button class="btn-primary" type="button" data-library-pick="${practiceEscape(file.id)}">악보함에 선택</button>`:''}
         ${!khcgScorePickerMode&&categoryOptions?`<select class="form-select" aria-label="${practiceEscape(file.title||file.fileName||'악보')} 카테고리 이동" data-library-move="${practiceEscape(file.id)}"><option value="" selected disabled>카테고리 이동</option>${categoryOptions}</select>`:''}
         ${khcgScorePickerMode?'':`<button class="score-file-delete" type="button" data-library-delete="${practiceEscape(file.id)}">삭제</button>`}
@@ -3028,7 +3172,7 @@ function renderScoreLibrary() {
       <h3>${practiceEscape(selected.name)}</h3>
       <div class="score-library-actions"><button class="btn-ghost" type="button" data-library-action="rename">이름 변경</button><button class="btn-ghost concert-delete" type="button" data-library-action="delete-category">카테고리 삭제</button></div>
     </div>
-    <div class="score-hint" style="margin:8px 0 12px">악보는 비공개로 저장되며 로그인한 본인 계정에서만 열 수 있습니다. 외부 공유는 꺼져 있습니다.</div>
+    <div class="score-hint" style="margin:8px 0 12px">악보는 비공개로 저장됩니다. 필요한 사람에게만 링크를 보내고, 언제든 링크를 폐기할 수 있습니다.</div>
     <div class="score-library-upload">
       <input class="score-file-input" id="scoreLibraryFileInput" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple>
       <label class="score-file-label" for="scoreLibraryFileInput">＋ 이 카테고리에 악보 올리기 (여러 파일 선택 가능)</label>
@@ -3054,8 +3198,12 @@ function renderScoreLibrary() {
     const file=library.files.find(item=>item.id===button.dataset.libraryPick);
     if(file)selectScoreForKhcg(file);
   }));
+  container.querySelectorAll('[data-share-create]').forEach(button=>button.addEventListener('click',()=>createPrivateScoreLink(button.dataset.shareCreate)));
+  container.querySelectorAll('[data-share-revoke]').forEach(button=>button.addEventListener('click',()=>revokePrivateScoreLink(button.dataset.shareRevoke)));
+  container.querySelector('[data-share-refresh]')?.addEventListener('click',()=>refreshScoreLibraryShareStatus(true));
   container.querySelectorAll('[data-library-delete]').forEach(button=>button.addEventListener('click',()=>deleteScoreLibraryFile(button.dataset.libraryDelete)));
   container.querySelectorAll('[data-library-move]').forEach(select=>select.addEventListener('change',()=>moveScoreLibraryFile(select.dataset.libraryMove,select.value)));
+  void refreshScoreLibraryShareStatus();
 }
 
 function openScoreLibraryCategoryModal(categoryId=null) {
@@ -3154,11 +3302,20 @@ function deleteScoreLibraryFile(fileId) {
   openConfirm(`<strong>${practiceEscape(file.title||file.fileName)}</strong> 악보를 자료실에서 삭제할까요?`,async()=>{
     try {
       const keepShared=scorePathIsReferenced(file.path,null,fileId);
-      if(!keepShared)await CRepoSupabase.deleteScore(file.path);
+      if(!keepShared) {
+        const activeShare=scoreLibraryActiveShares.get(file.path)
+          ||(await CRepoSupabase.listActiveScoreShares([file.path]))[0];
+        if(activeShare) {
+          await CRepoSupabase.revokeScoreShare(activeShare.id);
+          scoreLibraryActiveShares.delete(file.path);
+          scoreLibraryShareStatusKey=currentScoreShareStatusKey();
+        }
+        await CRepoSupabase.deleteScore(file.path);
+      }
       state.scoreLibrary.files=state.scoreLibrary.files.filter(item=>item.id!==fileId);
       saveAll(); renderScoreLibrary();
       showToast(keepShared?'자료실에서 제거했고 다른 곡에서 사용하는 악보 파일은 유지했습니다':'자료실 악보를 삭제했습니다');
-    } catch(error) { showToast(error.message||'악보 파일 삭제에 실패했습니다'); }
+    } catch(error) { renderScoreLibrary(); showToast(error.message||'악보 파일 삭제에 실패했습니다'); }
   });
 }
 
@@ -4078,6 +4235,7 @@ function switchTab(tab){
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
     if(document.getElementById('scoreViewer').classList.contains('open'))closeScoreViewer();
+    else if(document.getElementById('scoreShareLinkModal').classList.contains('open'))closeScoreShareLinkModal();
     else if(document.getElementById('scoreLibraryCategoryModal').classList.contains('open'))closeScoreLibraryCategoryModal();
     else if(document.getElementById('confirmOverlay').classList.contains('open'))closeConfirm();
     else if(document.getElementById('setlistPickerModal').classList.contains('open'))closeSetlistPicker();
