@@ -2744,7 +2744,10 @@ function renderCategories() {
       item.querySelector('.score-btn')?.addEventListener('click', e => {
         e.preventDefault(); e.stopPropagation();
         if (d.scoreStoragePath) openStoredScore(d.scoreStoragePath,d.scoreFileName,d.scoreMimeType,p.title);
-        else { const url=safeExternalUrl(d.scoreLink); if(url) ScoreReader.open({title:p.title, getUrl:()=>url, external:true}); }
+        else {
+          const url=safeExternalUrl(d.scoreLink);
+          if(url) openExternalRepertoireScore(p.title,url);
+        }
       });
       const upBtn = item.querySelector('.move-up-btn');
       if (upBtn) upBtn.addEventListener('click', e => movePiece(e, cat.id, p.title, -1));
@@ -3458,11 +3461,8 @@ async function attachLibraryScoreToPiece(fileId) {
   if(!CRepoSupabase.user()){showToast('악보 자료실 파일을 연결하려면 Supabase 계정에 로그인해주세요');return;}
   const data=getPieceData(editingPiece);
   if(data.scoreStoragePath===file.path){showToast('이미 연결된 악보입니다');return;}
-  data.scoreStoragePath=file.path;
-  data.scoreFileName=file.fileName||file.title||'악보';
-  data.scoreMimeType=file.mimeType||'';
-  data.scoreLibraryFileId=file.id;
-  saveAll(); setScoreEditorState(data); render();
+  linkRepertoireScore(data,file);
+  setScoreEditorState(data); render();
   showToast('악보 자료실에서 곡에 연결했습니다');
 }
 
@@ -3520,6 +3520,47 @@ async function removeEditingScore() {
   } catch(error) {
     showToast(error.message||'악보 파일 삭제에 실패했습니다');
   } finally { if(button)button.disabled=false; }
+}
+
+function linkRepertoireScore(data,file) {
+  Object.assign(data,{
+    scoreStoragePath:file.path,
+    scoreFileName:file.fileName||file.title||'악보',
+    scoreMimeType:file.mimeType||'',
+    scoreLibraryFileId:file.id
+  });
+  saveAll();
+}
+
+function openExternalRepertoireScore(title,url) {
+  const owner=CRepoSupabase.user()?.id;
+  const files=(state.scoreLibrary?.files||[]).filter(file=>owner && file.path.split('/')[0]===owner);
+  const label=file=>file.fileName||file.title||'악보';
+  const words=value=>value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const pieceName=words(title);
+  // Old Drive-only records may coexist with the imported composer-title PDF.
+  const sameTitle=files.filter(file=>{
+    const name=words(label(file).replace(/\.[^.]+$/,''));
+    return name===pieceName || (pieceName.includes(' ') && name.endsWith(' '+pieceName));
+  });
+  if(new URL(url).hostname==='drive.google.com' && sameTitle.length===1) {
+    const file=sameTitle[0];
+    return openStoredScore(file.path,file.fileName,file.mimeType,title);
+  }
+  const matches=file=>words(label(file)).includes(words(title));
+  const choices=files.slice().sort((a,b)=>Number(matches(b))-Number(matches(a))||label(a).localeCompare(label(b),'ko'));
+  return ScoreReader.open({
+    title, getUrl:()=>url, external:true,
+    libraryChoices:choices.map(file=>({id:file.id,label:label(file)})),
+    onSelectLibrary:id=>{
+      if(!owner || CRepoSupabase.user()?.id!==owner)return;
+      const file=state.scoreLibrary.files.find(item=>item.id===id && item.path.split('/')[0]===owner);
+      if(!file)return;
+      linkRepertoireScore(getPieceData(title),file);
+      renderCategories();
+      return openStoredScore(file.path,file.fileName,file.mimeType,title);
+    }
+  });
 }
 
 function openStoredScore(path,fileName,mimeType,title) {
