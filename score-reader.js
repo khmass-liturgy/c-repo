@@ -99,9 +99,23 @@ window.ScoreReader = (() => {
     ready = false;
     updateControls();
     current.observer?.disconnect();
-    const box = message(current.url
-      ? '이 악보를 연속 보기로 열 수 없습니다. PDF나 이미지를 선택하면 이 화면에서 연주할 수 있습니다.'
-      : '악보를 불러올 수 없습니다. 계정 연결을 확인해 주세요.');
+    const box = message(current.external
+      ? '외부 링크에서 악보 파일을 불러오지 못했습니다.'
+      : '악보 파일을 불러오지 못했습니다. 계정 연결과 파일을 확인해 주세요.');
+    if (current.libraryChoices?.length) {
+      const select = document.createElement('select');
+      select.className = 'form-select';
+      select.setAttribute('aria-label', '이 곡에 연결할 자료실 악보');
+      select.add(new Option('자료실에서 악보 선택', ''));
+      for (const file of current.libraryChoices) select.add(new Option(file.label, file.id));
+      const connect = document.createElement('button');
+      connect.className = 'score-viewer-button';
+      connect.textContent = '이 곡에 연결하고 열기';
+      connect.disabled = true;
+      select.onchange = () => { connect.disabled = !select.value; };
+      connect.onclick = () => current.onSelectLibrary(select.value);
+      box.append(document.createElement('br'), select, ' ', connect);
+    }
     if (current.url) {
       const original = document.createElement('a');
       original.href = current.url;
@@ -195,9 +209,9 @@ window.ScoreReader = (() => {
     stage.replaceChildren(pages);
   }
 
-  async function open({title, fileName = '', mimeType = '', getUrl, file, external = false}) {
+  async function open({title, fileName = '', mimeType = '', getUrl, file, external = false, libraryChoices, onSelectLibrary}) {
     dispose();
-    const current = {title:title || '악보', controller:new AbortController()};
+    const current = {title:title || '악보', controller:new AbortController(), external, libraryChoices, onSelectLibrary};
     session = current;
     document.getElementById('scoreViewerTitle').textContent = current.title;
     viewer.classList.add('open');
