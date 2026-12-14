@@ -1,0 +1,239 @@
+/* Continuous score reader for the repertoire and score library. */
+window.ScoreReader = (() => {
+  'use strict';
+  const viewer = document.getElementById('scoreViewer');
+  const stage = document.getElementById('scoreViewerStage');
+  const toggle = document.getElementById('scoreScrollToggle');
+  const speed = document.getElementById('scoreScrollSpeed');
+  const rate = document.getElementById('scoreScrollRate');
+  const speedKey = 'guitar_score_scroll_px_per_second';
+  const pdfBase = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/';
+  let session = null;
+  let frame = 0;
+  let ready = false;
+
+  try {
+    const saved = Number(localStorage.getItem(speedKey));
+    if (saved >= 1 && saved <= 60) speed.value = String(saved);
+  } catch {}
+
+  function displaySpeed() {
+    rate.textContent = speed.value + ' px/초';
+    speed.setAttribute('aria-valuetext', '초당 ' + speed.value + '픽셀');
+  }
+  displaySpeed();
+  speed.addEventListener('input', displaySpeed);
+  speed.addEventListener('change', () => {
+    try { localStorage.setItem(speedKey, speed.value); } catch {}
+  });
+
+  function stop() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    toggle.textContent = '▶ 자동 스크롤';
+    toggle.setAttribute('aria-pressed', 'false');
+  }
+
+  function updateControls() {
+    toggle.disabled = !ready || stage.scrollHeight <= stage.clientHeight + 1;
+    if (toggle.disabled && frame) stop();
+  }
+
+  toggle.addEventListener('click', () => {
+    if (frame) { stop(); return; }
+    if (!ready || toggle.disabled) return;
+    if (stage.scrollTop >= stage.scrollHeight - stage.clientHeight - 1) stage.scrollTop = 0;
+    let previous = performance.now();
+    let remainder = 0;
+    function advance(now) {
+      remainder += Number(speed.value) * Math.min(now - previous, 100) / 1000;
+      previous = now;
+      const pixels = Math.floor(remainder);
+      if (pixels > 0) { stage.scrollTop += pixels; remainder -= pixels; }
+      if (stage.scrollTop >= stage.scrollHeight - stage.clientHeight - 1) { stop(); return; }
+      frame = requestAnimationFrame(advance);
+    }
+    toggle.textContent = 'Ⅱ 일시정지';
+    toggle.setAttribute('aria-pressed', 'true');
+    frame = requestAnimationFrame(advance);
+  });
+  stage.addEventListener('pointerdown', stop);
+  stage.addEventListener('wheel', stop, {passive:true});
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+  new ResizeObserver(updateControls).observe(stage);
+
+  function dispose() {
+    stop();
+    ready = false;
+    toggle.disabled = true;
+    const old = session;
+    session = null;
+    old?.controller.abort();
+    old?.observer?.disconnect();
+    old?.renderTask?.cancel();
+    old?.loadingTask?.destroy().catch(() => {});
+    old?.wakeLock?.release().catch(() => {});
+    stage.replaceChildren();
+    if (old?.blobUrl) URL.revokeObjectURL(old.blobUrl);
+  }
+
+  function close() {
+    dispose();
+    viewer.classList.remove('open');
+    document.body.classList.remove('score-viewer-open');
+    if (document.fullscreenElement === viewer) document.exitFullscreen().catch(() => {});
+  }
+
+  function message(text) {
+    const box = document.createElement('div');
+    box.className = 'score-message';
+    box.setAttribute('role', 'status');
+    box.textContent = text;
+    stage.replaceChildren(box);
+    return box;
+  }
+
+  function showFallback(current) {
+    if (session !== current) return;
+    stop();
+    ready = false;
+    updateControls();
+    current.observer?.disconnect();
+    const box = message(current.url
+      ? '이 악보를 연속 보기로 열 수 없습니다. PDF나 이미지를 선택하면 이 화면에서 연주할 수 있습니다.'
+      : '악보를 불러올 수 없습니다. 계정 연결을 확인해 주세요.');
+    if (current.url) {
+      const original = document.createElement('a');
+      original.href = current.url;
+      original.target = '_blank';
+      original.rel = 'noopener noreferrer';
+      original.textContent = '원본 열기';
+      box.append(document.createElement('br'), original, '　');
+      const picker = document.createElement('input');
+      picker.type = 'file';
+      picker.accept = 'application/pdf,image/jpeg,image/png,image/webp';
+      picker.hidden = true;
+      const choose = document.createElement('button');
+      choose.className = 'score-viewer-button';
+      choose.textContent = '기기에서 악보 선택';
+      choose.onclick = () => picker.click();
+      picker.onchange = () => {
+        const file = picker.files[0];
+        if (file) open({title:current.title, fileName:file.name, mimeType:file.type, file});
+      };
+      box.append(choose, picker);
+    }
+  }
+
+  async function displayPdf(current, source) {
+    const pdfjs = await import(pdfBase + 'legacy/build/pdf.min.mjs');
+    if (session !== current) return;
+    pdfjs.GlobalWorkerOptions.workerSrc = pdfBase + 'legacy/build/pdf.worker.min.mjs';
+    current.loadingTask = pdfjs.getDocument({
+      ...source, isEvalSupported:false, cMapUrl:pdfBase + 'cmaps/', cMapPacked:true,
+      standardFontDataUrl:pdfBase + 'standard_fonts/'
+    });
+    const pdf = await current.loadingTask.promise;
+    if (session !== current) return;
+    const first = await pdf.getPage(1);
+    if (session !== current) return;
+    const size = first.getViewport({scale:1});
+    const pages = document.createDocumentFragment();
+    const near = new Set();
+    let rendering = false;
+
+    // Reserve every page's space, but only keep canvases around the viewport.
+    async function drawNearby() {
+      if (rendering) return;
+      rendering = true;
+      try {
+        for (const slot of near) {
+          if (session !== current) return;
+          if (slot.firstChild) continue;
+          const page = await pdf.getPage(Number(slot.dataset.page));
+          if (session !== current) return;
+          if (!near.has(slot)) continue;
+          const natural = page.getViewport({scale:1});
+          slot.style.aspectRatio = natural.width + ' / ' + natural.height;
+          const scale = Math.min(slot.clientWidth * Math.min(devicePixelRatio || 1, 2) / natural.width,
+            2800 / Math.max(natural.width, natural.height));
+          const viewport = page.getViewport({scale});
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.ceil(viewport.width));
+          canvas.height = Math.max(1, Math.ceil(viewport.height));
+          slot.append(canvas);
+          current.renderTask = page.render({canvasContext:canvas.getContext('2d'), viewport});
+          await current.renderTask.promise;
+          current.renderTask = null;
+          page.cleanup();
+          if (session !== current) return;
+          ready = true;
+          updateControls();
+        }
+      } catch { showFallback(current); }
+      finally { rendering = false; }
+    }
+
+    current.observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const slot = entry.target;
+        if (entry.isIntersecting) near.add(slot);
+        else { near.delete(slot); slot.replaceChildren(); }
+      }
+      void drawNearby();
+    }, {root:stage, rootMargin:'100% 0px'});
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const slot = document.createElement('div');
+      slot.className = 'score-page';
+      slot.style.aspectRatio = size.width + ' / ' + size.height;
+      slot.dataset.page = n;
+      slot.setAttribute('role', 'img');
+      slot.setAttribute('aria-label', n + '쪽');
+      pages.append(slot);
+      current.observer.observe(slot);
+    }
+    stage.replaceChildren(pages);
+  }
+
+  async function open({title, fileName = '', mimeType = '', getUrl, file, external = false}) {
+    dispose();
+    const current = {title:title || '악보', controller:new AbortController()};
+    session = current;
+    document.getElementById('scoreViewerTitle').textContent = current.title;
+    viewer.classList.add('open');
+    document.body.classList.add('score-viewer-open');
+    document.documentElement.classList.remove('score-request-loading');
+    message('악보를 여는 중…');
+    stage.scrollTop = 0;
+    navigator.wakeLock?.request('screen').then(lock => {
+      if (session === current) current.wakeLock = lock;
+      else lock.release().catch(() => {});
+    }).catch(() => {});
+    try {
+      let blob = file;
+      if (!blob) current.url = await getUrl();
+      if (session !== current) return;
+      const path = current.url ? new URL(current.url, location.href).pathname : fileName;
+      if (external && !/\.(pdf|jpe?g|png|webp)$/i.test(path)) {
+        const response = await fetch(current.url, {signal:current.controller.signal, credentials:'omit', referrerPolicy:'no-referrer'});
+        mimeType = (response.headers.get('Content-Type') || '').split(';')[0].trim();
+        if (!response.ok || !/^(application\/pdf|image\/(jpeg|png|webp))$/i.test(mimeType)) throw Error();
+        blob = await response.blob();
+        if (session !== current) return;
+      }
+      if (mimeType === 'application/pdf' || /\.pdf$/i.test(fileName || path)) {
+        const source = blob ? {data:await blob.arrayBuffer()} : {url:current.url};
+        if (session === current) await displayPdf(current, source);
+      } else {
+        const image = document.createElement('img');
+        image.alt = current.title;
+        image.onload = () => { if (session === current) { ready = true; updateControls(); } };
+        image.onerror = () => showFallback(current);
+        if (blob) current.blobUrl = URL.createObjectURL(blob);
+        image.src = current.blobUrl || current.url;
+        stage.replaceChildren(image);
+      }
+    } catch { showFallback(current); }
+  }
+  return {open, close};
+})();
