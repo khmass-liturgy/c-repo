@@ -1196,7 +1196,7 @@ html.score-request-loading .direct-score-loading { display:flex; }
       <section class="practice-hero">
         <div class="eyebrow">Professional practice, made personal</div>
         <h2 id="dailyPracticeMotto" aria-live="polite">많이 치는 연습보다<br><span>정확히 남는 연습</span></h2>
-        <p class="practice-sub">현재 레퍼토리의 완성도와 마지막 연주일을 분석해 오늘의 집중곡과 유지곡을 자동으로 고릅니다. 짧은 목표, 느린 정확성, 교차 반복, 모의 연주 순서로 구성했습니다.</p>
+        <p class="practice-sub">두 곡을 기본 15분씩 연습합니다. 각 곡의 설명을 읽고 악보를 열어 보세요.</p>
         <div class="practice-toolbar">
           <div class="practice-control">
             <label>오늘 가능한 시간</label>
@@ -1216,7 +1216,7 @@ html.score-request-loading .direct-score-loading { display:flex; }
             </select>
           </div>
           <div class="practice-summary">
-            <strong id="practiceHeadline">60분 집중 세션</strong>
+            <strong id="practiceHeadline">30분 연습</strong>
             <span id="practicePersonalNote">레퍼토리를 분석하는 중입니다</span>
           </div>
         </div>
@@ -1228,9 +1228,9 @@ html.score-request-loading .direct-score-loading { display:flex; }
             <div>
               <div class="panel-kicker">Today's score</div>
               <div class="panel-title">오늘의 맞춤 연습 악보</div>
-              <div class="panel-note">각 단계는 끝냈을 때만 체크하세요. 완벽보다 재현 가능한 정확성이 기준입니다.</div>
+              <div class="panel-note">한 곡을 마칠 때마다 완료 표시를 눌러 주세요.</div>
             </div>
-            <div class="panel-note" id="practiceProgressText">0 / 4 완료</div>
+            <div class="panel-note" id="practiceProgressText">0 / 2 완료</div>
           </div>
           <div class="progress-shell"><div class="progress-bar" id="practiceProgressBar"></div></div>
           <div class="practice-steps" id="practiceSteps"></div>
@@ -1239,7 +1239,7 @@ html.score-request-loading .direct-score-loading { display:flex; }
         <aside class="practice-panel">
           <div class="timer-card">
             <div class="timer-label">Focus timer</div>
-            <div class="timer-clock" id="practiceClock">60:00</div>
+            <div class="timer-clock" id="practiceClock">30:00</div>
             <div class="timer-actions">
               <button class="timer-btn primary" id="timerToggleBtn" onclick="togglePracticeTimer()">세션 시작</button>
               <button class="timer-btn" onclick="resetPracticeTimer()">초기화</button>
@@ -1854,8 +1854,14 @@ const CURATED_REFERENCE_LINKS = {
 /* 작품 정보는 확인 가능한 곡명·작곡자에만 특정 정보를 붙입니다.
    제목이나 편곡자가 비어 있는 항목은 악보 표지 확인을 안내해 추정을 사실처럼 표시하지 않습니다. */
 const PIECE_RESEARCH = {
+  "Tango en Ski":{"composer":"롤랑 디앙스 (Roland Dyens)","bio":"프랑스의 기타리스트이자 작곡가로, 즉흥연주와 다양한 대중음악 어법을 클래식 기타에 접목했습니다.","description":"악보의 원제는 《Tango en Skaï》입니다. 짧게 끊는 반주와 과장된 선율의 대비가 탱고의 익살스러운 성격을 살립니다."},
+  "Danza Paraguaya No1":{"composer":"아구스틴 바리오스 망고레 (Agustín Barrios Mangoré)","bio":"파라과이 출신의 기타리스트이자 작곡가로, 남미의 춤과 낭만주의 기타 어법을 결합했습니다.","description":"파라과이 춤 리듬을 바탕으로 한 독주곡입니다. 먼저 저음만 연주해 강세를 익힌 다음 선율을 더해 보세요."},
+  "Capricho Arabe":{"composer":"프란시스코 타레가 (Francisco Tárrega)","bio":"스페인의 기타리스트이자 작곡가로, 기타의 음색과 노래하는 선율을 살린 독주곡을 남겼습니다.","description":"‘아랍풍 기상곡’이라는 제목의 세레나데입니다. 도입부에서 주선율로 넘어갈 때 박의 흐름과 음색이 어떻게 바뀌는지 살펴보세요."},
+  "Rosita":{"composer":"프란시스코 타레가 (Francisco Tárrega)","bio":"스페인의 기타리스트이자 작곡가로, 기타 독주를 위한 성격 소품과 편곡을 남겼습니다.","description":"《Rosita》는 경쾌한 폴카입니다. 두 박의 탄력을 살리면서 짧은 음의 길이를 일정하게 맞춰 보세요."},
+  "Love Story":{"composer":"프랑시스 레 (Francis Lai)","bio":"프랑스의 영화음악 작곡가로 《남과 여》와 《러브 스토리》의 음악을 썼습니다.","description":"영화 《러브 스토리》의 주제 선율입니다. 같은 동기가 반복될 때 화음이 바뀌며 선율의 인상이 달라지는 곳을 들어 보세요."},
+  "My Way":{"composer":"클로드 프랑수아 · 자크 르보","bio":"프랑스 대중음악에서 활동한 두 음악가는 원곡 《Comme d’habitude》의 음악을 함께 썼습니다.","description":"프랑스 노래에 폴 앵카가 영어 가사를 붙인 곡입니다. 기타에서는 첫 구절의 낮은 선율과 후반의 고조가 구별되도록 음량을 계획해 보세요."},
   'Prelude BWV 998':{composer:'J. S. Bach (1685–1750)',bio:'독일 바로크의 작곡가. 대위법과 화성 진행을 통해 여러 성부가 동시에 말하게 만드는 음악을 남겼습니다.',description:'E♭장조의 Prelude, Fuga, Allegro로 된 3악장 작품입니다. 현재 목록은 그중 Prelude 기타 편곡을 뜻합니다.',check:['성부별로 음량과 길이를 표시하기','화성이 바뀔 때 남는 저음 소거하기'],links:['bach']},
-  'Liebeslied':{composer:'Fritz Kreisler (1875–1962)',bio:'오스트리아 태생의 바이올리니스트·작곡가. 노래하듯 이어지는 선율과 섬세한 루바토가 특징입니다.',description:'원래 바이올린을 위한 소품으로, 기타 편곡에서는 긴 선율을 반주 위에 자연스럽게 띄우는 것이 핵심입니다.',check:['프레이즈 끝까지 선율 길이 유지','도착음에서만 절제된 비브라토 사용'],links:['general']},
+  "Liebeslied":{"composer":"요한 카스파르 메르츠 (J. K. Mertz)","bio":"19세기 빈에서 활동한 기타리스트로, 낭만주의 피아노 음악의 풍부한 반주법을 기타에 담았습니다.","description":"기타 소품집 《Bardenklänge》 Op. 13에 실린 ‘사랑의 노래’입니다. 노래하는 윗성부와 그 아래 흐르는 반주를 번갈아 들어 보세요."},
   "Testament d'Amelia":{composer:'Miguel Llobet (1878–1938) 편곡',bio:'스페인의 기타리스트·작곡가. 카탈루냐 민요를 정교한 화성과 기타적 울림으로 편곡했습니다.',description:'카탈루냐 민요 El Testament d’Amèlia를 바탕으로 한 편곡입니다. 성가 같은 선율과 섬세한 화성 잔향이 공존합니다.',check:['선율과 내성의 우선순위 표시','개방현 잔향은 화성에 맞는 곳만 남기기'],links:['llobet']},
   '카바티나':{composer:'Stanley Myers (1930–1993)',bio:'영국의 영화음악 작곡가. 간결한 선율을 강한 정서로 만드는 영화음악으로 알려져 있습니다.',description:'영화 《디어 헌터》로 널리 알려진 기타곡입니다. 단순해 보이는 선율 안에서 음색·호흡·레가토의 완성도가 드러납니다.',check:['고음 선율을 끝까지 유지','반주는 멜로디보다 항상 작게'],links:['general']},
   'Romance':{composer:'Anonymous · 편곡 판본 확인',bio:'이 제목은 여러 작품과 편곡에 쓰입니다. 널리 연주되는 Spanish Romance라면 전통적으로 작곡자 미상으로 취급됩니다.',description:'현재 목록만으로는 정확한 판본을 단정할 수 없습니다. 악보 표지의 원제와 편곡자를 메모에 적어두면 자료를 더 정확히 연결할 수 있습니다.',check:['아르페지오의 박을 일정하게 유지','멜로디와 반주를 따로 녹음해 균형 확인'],links:['general']},
@@ -1868,9 +1874,9 @@ const PIECE_RESEARCH = {
   'Adelita':{composer:'Francisco Tárrega (1852–1909)',bio:'스페인 기타리스트·작곡가이며, 소품 안에 춤 리듬과 노래 선율을 정교하게 결합했습니다.',description:'마주르카 성격의 소품입니다. 3박 리듬의 춤성은 살리되, 첫 박을 무겁게 눌러 선율이 굳지 않게 하세요.',check:['3박의 무게 중심을 가볍게 세기','짧은 반주 위 선율 돌출'],links:['tarrega']},
   'Marieta':{composer:'Francisco Tárrega (1852–1909)',bio:'스페인 기타리스트·작곡가이며, 기타를 위한 낭만적 소품을 다수 남겼습니다.',description:'마주르카 리듬을 바탕으로 한 곡입니다. 춤의 흔들림보다 안정된 박과 자연스러운 멜로디를 우선하세요.',check:['포지션 이동 뒤 첫 선율음 확인','3박 리듬을 일정하게 유지'],links:['tarrega']},
   'Recuerdos de la Alhambra':{composer:'Francisco Tárrega (1852–1909)',bio:'스페인 기타리스트·작곡가. 기타 트레몰로 레퍼토리의 표준을 만든 인물로 평가됩니다.',description:'1896년 그라나다에서 쓴 대표적인 트레몰로 작품입니다. 반복되는 고음으로 지속 선율의 환상을 만들고, 베이스가 화성과 박을 지탱합니다.',check:['p-a-m-i의 음량·간격을 균일하게','베이스와 트레몰로를 분리해 연습'],links:['recuerdos','tarrega']},
-  'Se Ela Perguntar':{composer:'Rômulo Jovino',bio:'현재 목록에 기록된 브라질 기타 작곡가·연주자입니다. 사용 중인 판본의 출판 정보도 함께 보관하세요.',description:'브라질적 리듬 감각이 중요한 곡입니다. 당김을 과장하기보다 저음 펄스와 코드 길이를 먼저 안정시키세요.',check:['베이스 펄스만 따로 연습','당김 리듬을 말로 세고 연주'],links:['general']},
+  "Se Ela Perguntar":{"composer":"딜레르만두 헤이스 (Dilermando Reis)","bio":"브라질의 기타리스트이자 작곡가로, 왈츠와 쇼루 등 브라질 기타 레퍼토리를 널리 알렸습니다.","description":"제목은 ‘그녀가 묻거든’이라는 뜻입니다. 기타 독주로 연주할 때에도 노랫말이 놓일 자리에 숨 쉴 틈을 남겨 보세요."},
   'Un Día de Noviembre':{composer:'Leo Brouwer (1939–)',bio:'쿠바의 기타리스트·작곡가·지휘자. 전통적 기타 어법과 현대적 음향을 폭넓게 결합했습니다.',description:'1968년의 서정적 기타곡입니다. 얇고 투명한 질감 안에서 선율의 방향과 화성 변화가 섬세하게 들려야 합니다.',check:['느린 프레이즈도 안쪽 박 유지','반복 화성마다 음색 변화 계획'],links:['brouwer']},
-  'La Negra':{composer:'전통곡 또는 편곡 판본 확인',bio:'이 제목은 여러 라틴·멕시코 전통곡 및 기타 편곡에서 사용됩니다.',description:'현재 목록의 제목만으로는 정확한 작품을 특정할 수 없습니다. 악보 표지의 원제·작곡자·편곡자를 등록한 뒤 자료를 연결하세요.',check:['리듬형과 저음 펄스를 먼저 고정','판본의 아티큘레이션 표기 우선'],links:['general']},
+  "La Negra":{"composer":"안토니오 라우로 (Antonio Lauro)","bio":"베네수엘라의 기타리스트이자 작곡가로, 자국 춤곡의 리듬을 기타 독주곡으로 발전시켰습니다.","description":"연결된 악보는 라우로의 《Tríptico》 세 번째 곡입니다. 저음의 박을 유지하고 그 위에서 선율의 강세가 어떻게 움직이는지 들어 보세요."},
   'Venezuelan Waltz 1·2·3':{composer:'Antonio Lauro (1917–1986)',bio:'베네수엘라의 기타리스트·작곡가. 베네수엘라 왈츠를 클래식 기타 레퍼토리로 확장한 대표 작곡가입니다.',description:'베네수엘라 왈츠 모음으로 보입니다. 3박의 유연한 흐름과 당김을 유지하면서 선율이 베이스 위에 떠야 합니다.',check:['각 왈츠의 리듬형을 따로 말로 세기','저음이 멜로디를 덮지 않게 조절'],links:['lauro']},
   'Un Sueño en la Floresta':{composer:'Agustín Barrios Mangoré (1885–1944)',bio:'파라과이의 기타리스트·작곡가. 낭만적 선율, 남미 리듬, 고난도 기타 기법을 결합한 작품을 남겼습니다.',description:'긴 트레몰로 선율과 넓은 왼손 스트레치, 독립 성부가 결합된 대작입니다. 빠르기보다 지속되는 선율과 긴 프레이즈 설계가 먼저입니다.',check:['트레몰로 선율과 베이스의 독립','스트레치를 잡기 전에 손 모양 선준비'],links:['sueno','barrios']},
   'Julia Florida':{composer:'Agustín Barrios Mangoré (1885–1944)',bio:'파라과이의 기타리스트·작곡가이며, 기타를 위한 서정적이고 화려한 작품을 다수 남겼습니다.',description:'섬세한 칸타빌레와 반주의 균형이 필요한 서정 소품입니다. 바레와 이동이 음색 변화를 일으키지 않게 하세요.',check:['선율을 따로 연주해 호흡 확인','바레 뒤 반주 음량 다시 점검'],links:['barrios']},
@@ -1880,11 +1886,11 @@ const PIECE_RESEARCH = {
   'Serenata Española':{composer:'Joaquín Malats (1872–1912) · 기타 편곡 Francisco Tárrega',bio:'Malats는 스페인 피아니스트·작곡가이며, 이 곡은 Tárrega의 기타 편곡으로 널리 연주됩니다.',description:'경쾌한 스페인풍 세레나데입니다. 춤 리듬의 악센트와 노래하는 선율의 대비를 명확하게 하세요.',check:['짧은 음과 긴 선율의 대비','강세가 매번 같은 자리에서 들리게'],links:['tarrega']},
   'Sevilla':{composer:'Isaac Albéniz (1860–1909)',bio:'스페인 민속적 리듬과 색채를 피아노 음악에 담아낸 작곡가입니다.',description:'Suite Española의 Sevilla를 바탕으로 한 기타 편곡입니다. 세비야나스풍 리듬의 추진력을 유지하면서 이동 뒤 첫 박을 안정시켜야 합니다.',check:['리듬의 첫 박을 흔들리지 않게','전환 전 다음 포지션 선준비'],links:['albeniz']},
   'Tango in Ski':{composer:'제목·판본 확인 필요',bio:'이 표기는 Roland Dyens의 Tango en Skaï와 혼동될 수 있습니다. 악보 표지로 정확한 제목과 작곡자를 확인하세요.',description:'정확한 판본을 확인하기 전에는 리듬·스타일을 단정하지 않습니다. 현재 악보의 박자표와 당김 표기를 우선하세요.',check:['저음 펄스와 당김을 분리해 연습','악보 표지의 제목·작곡자 등록'],links:['general']},
-  'Love Waltz':{composer:'작곡자·편곡자 확인 필요',bio:'현재 레퍼토리 목록의 작곡자 칸이 비어 있습니다. 같은 제목의 왈츠가 여러 곡이므로 악보 표지의 원제와 편곡자를 먼저 확인하세요.',description:'3박의 흐름과 노래 선율의 균형을 다루는 기타 편곡으로 연습하세요. 정확한 작품 해설은 판본 등록 후 연결하는 것이 안전합니다.',check:['첫 박을 과하게 누르지 않기','선율이 반주보다 앞에서 들리는지 녹음'],links:['general']},
-  'Verde Alma':{composer:'작곡자·편곡자 확인 필요',bio:'현재 레퍼토리 목록의 작곡자 칸이 비어 있습니다. 제목 표기와 편곡자가 확인되면 개별 작품 자료를 연결할 수 있습니다.',description:'편곡 악보의 성부 우선순위를 정하는 것이 먼저입니다. 멜로디·베이스·내성을 색으로 표시해 연습하세요.',check:['선율과 베이스를 따로 소리 내기','반주 음량을 한 단계 낮추기'],links:['general']},
-  'Melodia Noite':{composer:'작곡자·편곡자 확인 필요',bio:'현재 레퍼토리 목록의 작곡자 칸이 비어 있습니다. 언어별 표기 차이가 있을 수 있으니 악보 표지의 원제를 기록해 주세요.',description:'느린 선율곡은 박의 중심이 흐려지기 쉽습니다. 호흡과 루바토는 기본 박이 안정된 뒤에 더하세요.',check:['느린 메트로놈으로 프레이즈 점검','음과 음 사이 침묵도 박 안에서 유지'],links:['general']},
-  'El Delirio':{composer:'작곡자·편곡자 확인 필요',bio:'현재 레퍼토리 목록의 작곡자 칸이 비어 있습니다. 동일 제목 작품이 있을 수 있어 판본 확인이 필요합니다.',description:'빠른 연결이 포함된 편곡으로 보고, 손의 준비 동작을 소리보다 먼저 안정시키세요.',check:['왼손 착지와 오른손 준비를 분리','깨끗한 5회 뒤에만 4 BPM 올리기'],links:['general']},
-  'Wind Song':{composer:'작곡자·편곡자 확인 필요',bio:'현재 레퍼토리 목록의 작곡자 칸이 비어 있습니다. 악보 표지의 원제·작곡자·편곡자를 메모에 등록해 주세요.',description:'편곡에 따라 성부 배치가 달라질 수 있습니다. 선율·베이스·내성을 먼저 표시한 뒤 음색 균형을 잡으세요.',check:['성부별로 한 번씩 따로 연주','선율이 반주에 묻히지 않는지 녹음'],links:['general']},
+  "Love Waltz":{"composer":"울리크 노이만 (Ulrik Neumann)","bio":"덴마크의 기타리스트이자 작곡가로, 기타 연주와 노래를 함께 선보였습니다.","description":"노이만의 기타 왈츠입니다. 첫 박의 저음 위에서 선율이 다음 마디로 넘어가는 순간을 들어 보세요."},
+  "Verde Alma":{"composer":"막시모 디에고 푸홀 (Máximo Diego Pujol)","bio":"아르헨티나의 기타리스트이자 작곡가로, 부에노스아이레스의 음악 전통을 클래식 기타 작품에 담았습니다.","description":"기타 모음곡 《Cuatro piezas cristalinas》의 세 번째 곡입니다. 먼저 선율만 연주한 뒤 저음을 더해 프레이즈의 방향을 들어 보세요."},
+  "Melodia Noite":{"composer":"실베스트르 폰세카 (Silvestre Fonseca)","bio":"포르투갈의 기타리스트이자 기타 작품을 쓴 작곡가입니다.","description":"악보의 원제는 《Melodia de uma noite…》, ‘어느 밤의 선율’입니다. 긴 음 아래에서 반주의 화음만 바뀌는 자리를 찾아보세요."},
+  "El Delirio":{"composer":"안토니오 카노 (Antonio Cano)","bio":"19세기 스페인에서 기타를 연주하고 가르치며 독주곡과 교본을 썼습니다.","description":"라장조의 낭만주의 기타 소품입니다. 반복음이 하나의 긴 선율처럼 들리도록 저음과 선율을 따로 연습해 보세요."},
+  "Wind Song":{"composer":"오시오 고타로 (Kotaro Oshio)","bio":"일본의 핑거스타일 기타리스트이자 작곡가로, 한 대의 어쿠스틱 기타로 선율과 반주를 함께 연주합니다.","description":"《風の詩》로도 알려진 기타 독주곡입니다. 반주가 움직이는 동안에도 긴 선율음이 끊어지지 않게 연결해 보세요."},
   '고향의 봄':{composer:'홍난파 (1897–1941)',bio:'한국의 작곡가·바이올리니스트. 한국 가곡과 동요의 형성에 큰 영향을 주었습니다.',description:'이원수의 시에 홍난파가 곡을 붙인 한국 가곡입니다. 기타 편곡에서는 가사 호흡을 떠올리며 선율을 자연스럽게 이어가세요.',check:['가사 호흡 위치에 프레이즈 표시','프레이즈 끝 음을 짧게 자르지 않기'],links:['general']},
 };
 function formatDuration(sec) {
@@ -1971,7 +1977,7 @@ let currentCatTab='all'; // 현재 선택된 카테고리 탭 ID
 let editingPiece=null, editingPieceCatId=null, tempPerformances=[], currentFreq=2;
 let confirmCallback=null;
 let dragState=null; // { catId, title } — 드래그 중인 곡 추적
-let practiceDuration=parseInt(localStorage.getItem('guitar_practice_duration')||'60',10);
+let practiceDuration=parseInt(localStorage.getItem('guitar_two_piece_minutes')||'30',10);
 let practiceGoal=localStorage.getItem('guitar_practice_goal')||'balanced';
 let practiceTimerRemaining=practiceDuration*60;
 let practiceTimerId=null;
@@ -2081,7 +2087,7 @@ function practiceDateKey() {
   const d=new Date();
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
-function practiceStorageKey() { return `guitar_practice_checks_${practiceDateKey()}`; }
+function practiceStorageKey() { return `guitar_practice_checks_${cloudUser?.id||'local'}_${practiceDateKey()}`; }
 function loadPracticeChecks() {
   try { return JSON.parse(localStorage.getItem(practiceStorageKey())||'{}'); } catch(e) { return {}; }
 }
@@ -2139,11 +2145,26 @@ function getPracticeQueue() {
     return {title,d,meta:getPieceMeta(title),daysSince,interval,urgency};
   }).sort((a,b)=>b.urgency-a.urgency);
 }
-function pickPracticePieces(queue) {
-  const focus=queue.find(x=>x.d.status==='암보'||x.d.status==='연습중')||queue[0]||null;
-  const maintenance=queue.find(x=>x!==focus&&(x.d.status==='완성'||x.d.status==='공연가능'))||queue.find(x=>x!==focus)||focus;
-  const secondary=queue.find(x=>x!==focus&&x!==maintenance)||maintenance||focus;
-  return {focus,maintenance,secondary};
+function dailyPracticePair() {
+  const ranked=getPracticeQueue().filter(p=>p.meta);
+  const withScore=ranked.filter(p=>p.d.scoreStoragePath||p.d.recoveredScore||safeExternalUrl(p.d.scoreLink));
+  const queue=withScore.length>=2?withScore:ranked;
+  if(!queue.length)return [];
+  const day=practiceDateKey();
+  const key='guitar_pair_'+(cloudUser?.id||'local')+'_'+day;
+  let saved=[];
+  try { saved=JSON.parse(localStorage.getItem(key)||'[]'); } catch {}
+  const selected=queue.filter(p=>Array.isArray(saved)&&saved.includes(p.title))
+    .sort((a,b)=>saved.indexOf(a.title)-saved.indexOf(b.title)).slice(0,2);
+  const offset=Math.floor(Date.parse(day+'T00:00:00Z')/86400000)*2 % queue.length;
+  const rotation=queue.slice(offset).concat(queue.slice(0,offset));
+  rotation.sort((a,b)=>b.urgency-a.urgency);
+  for(const p of rotation) {
+    if(selected.length===2)break;
+    if(!selected.includes(p)) selected.push(p);
+  }
+  try { localStorage.setItem(key,JSON.stringify(selected.map(p=>p.title))); } catch {}
+  return selected;
 }
 function techniqueForPiece(piece) {
   if(!piece) return '오른손 i-m 교대와 왼손 최소 압력을 60 BPM에서 확인';
@@ -2162,94 +2183,54 @@ function safeExternalUrl(value) {
   try { const url=new URL(value); return /^https?:$/.test(url.protocol) ? url.href : ''; } catch(e) { return ''; }
 }
 function researchForPiece(piece) {
-  const known=PIECE_RESEARCH[piece?.title];
+  const researchedTitle=piece?.title==='El Último Tremolo'?'El Último Temblor':piece?.title;
+  const known=PIECE_RESEARCH[researchedTitle];
   if (known) return known;
   const composer=piece?.meta?.composer?.trim();
   return {
     composer:composer||'작곡자·편곡자 확인 필요',
-    bio:composer ? '현재 레퍼토리 목록에 등록된 작곡자 정보입니다. 정확한 생애·판본 정보는 악보 표지와 출판사를 함께 확인하세요.' : '현재 레퍼토리 목록에 작곡자 정보가 비어 있습니다. 악보 표지의 원제·작곡자·편곡자를 먼저 기록해 주세요.',
-    description:composer ? '이 곡은 사용 중인 기타 편곡의 판본에 따라 구조와 운지가 달라질 수 있습니다. 실제 악보의 반복·아티큘레이션 표기를 우선하세요.' : '곡명이 같은 편곡이 여러 개일 수 있어, 정확한 판본을 확인한 뒤 작곡가와 작품 설명을 연결하는 것이 안전합니다.',
+    bio:composer ? '레퍼토리에 등록된 작곡가입니다. 이 작곡가의 소개는 아직 등록되지 않았습니다.' : '현재 레퍼토리 목록에 작곡자 정보가 비어 있습니다. 악보 표지의 원제·작곡자·편곡자를 먼저 기록해 주세요.',
+    description:piece?.d?.memo?.trim() || (composer ? '악보의 반복과 프레이즈를 확인하며 연습하세요.' : '곡명이 같은 편곡이 여러 개일 수 있어, 정확한 판본을 확인한 뒤 작곡가와 작품 설명을 연결하는 것이 안전합니다.'),
     check:[techniqueForPiece(piece),practiceNoteForPiece(piece)],
     links:['general']
   };
 }
-function renderPieceResearch(piece) {
-  const host=document.getElementById('pieceResearch');
-  if (!host) return;
-  if (!piece) {
-    host.innerHTML='<div class="research-block"><div class="research-label">Ready</div><div class="research-composer">집중곡을 기다리는 중</div><div class="research-copy">레퍼토리에 곡을 추가하면 작곡가·작품 설명·연습 자료가 여기에 표시됩니다.</div></div>';
-    return;
-  }
-  const info=researchForPiece(piece);
-  const links=(info.links||['general']).map(key=>CURATED_REFERENCE_LINKS[key]).filter(Boolean);
-  const savedScore=safeExternalUrl(piece.d?.scoreLink||'');
-  if(savedScore) links.unshift({label:'내가 연결한 악보 열기',url:savedScore});
-  host.innerHTML=`
-    <article class="research-block">
-      <div class="research-label">Composer</div>
-      <div class="research-composer">${practiceEscape(info.composer)}</div>
-      <div class="research-copy">${practiceEscape(info.bio)}</div>
-    </article>
-    <article class="research-block">
-      <div class="research-label">About the piece · ${practiceEscape(piece.title)}</div>
-      <div class="research-copy">${practiceEscape(info.description)}</div>
-    </article>
-    <article class="research-block">
-      <div class="research-label">Practice brief</div>
-      <ul class="research-list">${[...(info.check||[]),`오늘의 주의: ${practiceNoteForPiece(piece)}`].map(x=>`<li>${practiceEscape(x)}</li>`).join('')}</ul>
-      <div class="research-links">${links.map(link=>`<a class="research-link" href="${practiceEscape(link.url)}" target="_blank" rel="noopener">↗ ${practiceEscape(link.label)}</a>`).join('')}</div>
-    </article>`;
-}
-function allocatePracticeMinutes(total,goal) {
-  const weights={
-    balanced:[.25,.39,.20,.16],
-    technique:[.38,.36,.16,.10],
-    performance:[.15,.29,.15,.41]
-  }[goal]||[.25,.39,.20,.16];
-  const parts=weights.map(w=>Math.max(1,Math.floor(total*w)));
-  const diff=total-parts.reduce((a,b)=>a+b,0);
-  parts[1]+=diff;
-  return parts;
-}
-function buildPracticeSteps() {
-  const queue=getPracticeQueue();
-  const {focus,maintenance,secondary}=pickPracticePieces(queue);
-  const mins=allocatePracticeMinutes(practiceDuration,practiceGoal);
-  const focusName=focus?.title||'새 집중곡';
-  const maintenanceName=maintenance?.title||focusName;
-  const secondaryName=secondary?.title||maintenanceName;
-  const performanceDetail=practiceGoal==='performance'
-    ? `<span class="step-piece">${practiceEscape(maintenanceName)}</span> 무정지 녹음. 입장·호흡·첫 음까지 공연처럼 하고 끝난 뒤에만 평가`
-    : `<span class="step-piece">${practiceEscape(maintenanceName)}</span> 처음부터 끝까지 멈추지 않고 한 번 연주·녹음`;
-  return {queue,focus,steps:[
-    {id:'technique',minutes:mins[0],title:'곡에 연결된 테크닉',detail:`<span class="step-piece">${practiceEscape(focusName)}</span> ${practiceEscape(techniqueForPiece(focus))}`},
-    {id:'focus',minutes:mins[1],title:'오늘의 한 문제 해결',detail:`<span class="step-piece">${practiceEscape(focusName)}</span> 어려운 1–2마디를 손 준비 → 60 BPM → 깨끗한 5회. 성공하면 4 BPM만 올리기<br><span class="step-caution">주의: ${practiceEscape(practiceNoteForPiece(focus))}</span>`},
-    {id:'interleave',minutes:mins[2],title:'교차 반복으로 기억 고정',detail:`<span class="step-piece">${practiceEscape(focusName)}</span><span class="step-piece">${practiceEscape(secondaryName)}</span> 각 2–5분씩 번갈아 2회. 돌아왔을 때 바로 재현되는지 확인`},
-    {id:'performance',minutes:mins[3],title:'공연 모드 전환',detail:performanceDetail}
-  ]};
-}
 function renderPracticePlan() {
   const container=document.getElementById('practiceSteps');
-  if(!container||!state) return;
-  document.querySelectorAll('.duration-pill').forEach(b=>b.classList.toggle('active',parseInt(b.dataset.minutes,10)===practiceDuration));
-  const goalEl=document.getElementById('practiceGoal'); if(goalEl) goalEl.value=practiceGoal;
-  const labels={balanced:'균형',technique:'테크닉',performance:'공연 준비'};
-  document.getElementById('practiceHeadline').textContent=`${practiceDuration}분 ${labels[practiceGoal]} 세션`;
-  const {queue,focus,steps}=buildPracticeSteps();
-  const overdue=queue.filter(x=>x.daysSince>=x.interval).length;
-  document.getElementById('practicePersonalNote').textContent=focus
-    ? `${queue.length}곡 중 ${overdue}곡이 순환 대상 · 오늘의 집중곡: ${focus.title}`
-    : '레퍼토리에 곡을 추가하면 자동으로 맞춤 구성됩니다';
+  if(!container||!state)return;
+  const pair=dailyPracticePair();
   const checks=loadPracticeChecks();
-  container.innerHTML=steps.map(step=>`
-    <div class="practice-step${checks[step.id]?' done':''}">
-      <div class="step-time">${step.minutes}<small>MIN</small></div>
-      <div><div class="step-title">${step.title}</div><div class="step-detail">${step.detail}</div></div>
-      <button class="step-check" onclick="togglePracticeStep('${step.id}')" aria-label="${step.title} 완료">✓</button>
-    </div>`).join('');
-  const done=steps.filter(s=>checks[s.id]).length;
-  document.getElementById('practiceProgressText').textContent=`${done} / ${steps.length} 완료`;
-  document.getElementById('practiceProgressBar').style.width=`${Math.round(done/steps.length*100)}%`;
+  document.querySelectorAll('.duration-pill').forEach(b=>b.classList.toggle('active',Number(b.dataset.minutes)===practiceDuration));
+  document.getElementById('practiceGoal').value=practiceGoal;
+  document.getElementById('practiceHeadline').textContent=practiceDuration+'분 연습';
+  document.getElementById('practicePersonalNote').textContent=pair.map(p=>p.title).join(' · ');
+  container.replaceChildren();
+  if(!pair.length)container.textContent='레퍼토리에 곡을 추가하면 오늘의 연습이 표시됩니다.';
+  pair.forEach((piece,index)=>{
+    const info=researchForPiece(piece);
+    const minutes=pair.length===1?practiceDuration:index?Math.ceil(practiceDuration/2):Math.floor(practiceDuration/2);
+    const key='piece:'+piece.title;
+    const done=!!checks[key];
+    const row=document.createElement('article');
+    row.className='practice-step'+(done?' done':'');
+    const detail=practiceGoal==='technique'?techniqueForPiece(piece):practiceGoal==='performance'?'끝까지 한 번 연주하고 가장 흔들린 구간을 다시 짚으세요.':practiceNoteForPiece(piece);
+    row.innerHTML='<div class="step-time">'+minutes+'<small>분</small></div><div><div class="step-title">'+practiceEscape(piece.title)+'</div>'+
+      '<p class="step-detail"><strong>곡 설명</strong><br>'+practiceEscape(info.description)+'</p>'+
+      '<p class="step-detail"><strong>작곡가 · '+practiceEscape(info.composer)+'</strong><br>'+practiceEscape(info.bio)+'</p>'+
+      '<p class="step-detail">'+practiceEscape(detail)+'</p><button class="score-file-open" type="button"></button></div>'+
+      '<button type="button" class="step-check">✓</button>';
+    const open=row.querySelector('.score-file-open');
+    open.textContent=piece.d.scoreStoragePath||piece.d.recoveredScore||safeExternalUrl(piece.d.scoreLink)?'악보 열기':'악보 연결';
+    open.onclick=()=>openRepertoireScore(piece.title);
+    const check=row.querySelector('.step-check');
+    check.setAttribute('aria-label',piece.title+' 연습 완료');
+    check.setAttribute('aria-pressed',String(done));
+    check.onclick=()=>togglePracticeStep(key);
+    container.append(row);
+  });
+  const done=pair.filter(p=>checks['piece:'+p.title]).length;
+  document.getElementById('practiceProgressText').textContent=done+' / '+pair.length+' 완료';
+  document.getElementById('practiceProgressBar').style.width=(pair.length?100*done/pair.length:0)+'%';
   const tips={
     balanced:'5번의 시도보다 <strong>5번의 깨끗한 성공</strong>을 남기세요.',
     technique:'속도가 무너지면 그것이 오늘의 한계입니다. <strong>통제 가능한 템포</strong>로 즉시 낮추세요.',
@@ -2266,7 +2247,7 @@ function togglePracticeStep(id) {
   if(total&&done===total) showToast('오늘의 연습을 모두 마쳤습니다');
 }
 function setPracticeDuration(minutes) {
-  practiceDuration=minutes; localStorage.setItem('guitar_practice_duration',String(minutes));
+  practiceDuration=minutes; localStorage.setItem('guitar_two_piece_minutes',String(minutes));
   resetPracticeTimer(); renderPracticePlan();
 }
 function setPracticeGoal(goal) {
@@ -2720,7 +2701,7 @@ function renderCategories() {
         ${reorderHtml}
         <div class="piece-info">
           <span class="piece-title${isItalic?' italic':''}${d.scoreLink||d.scoreStoragePath?' has-score':''}">${practiceEscape(p.title)}</span>
-          ${d.scoreStoragePath||safeExternalUrl(d.scoreLink)
+          ${d.scoreStoragePath||d.recoveredScore||safeExternalUrl(d.scoreLink)
             ? `<button class="score-btn has-link" type="button" title="${d.scoreStoragePath?'태블릿에서 악보 보기':'기존 악보 링크 열기'}">📄 악보</button>`
             : ''}
           ${d.memo?.trim()
@@ -2743,11 +2724,7 @@ function renderCategories() {
       item.querySelector('.piece-del-btn').addEventListener('click', e => confirmDeletePieceInline(e, p.title, cat.id));
       item.querySelector('.score-btn')?.addEventListener('click', e => {
         e.preventDefault(); e.stopPropagation();
-        if (d.scoreStoragePath) openStoredScore(d.scoreStoragePath,d.scoreFileName,d.scoreMimeType,p.title);
-        else {
-          const url=safeExternalUrl(d.scoreLink);
-          if(url) openExternalRepertoireScore(p.title,url);
-        }
+        openRepertoireScore(p.title);
       });
       const upBtn = item.querySelector('.move-up-btn');
       if (upBtn) upBtn.addEventListener('click', e => movePiece(e, cat.id, p.title, -1));
@@ -3532,6 +3509,19 @@ function linkRepertoireScore(data,file) {
   saveAll();
 }
 
+function openRepertoireScore(title) {
+  const d=getPieceData(title);
+  if(d.scoreStoragePath)return openStoredScore(d.scoreStoragePath,d.scoreFileName,d.scoreMimeType,title);
+  const source=d.recoveredScore;
+  if(source && CRepoSupabase.user()?.id===source.owner) {
+    return ScoreReader.open({title,fileName:source.name,mimeType:'application/pdf',
+      getFile:()=>CRepoSupabase.readRecoveredScore(source.id,source.size,source.sha)});
+  }
+  const url=safeExternalUrl(d.scoreLink);
+  if(url)return openExternalRepertoireScore(title,url);
+  const meta=getPieceMeta(title);
+  openModal(title,meta?.catName||'',meta?.catId);
+}
 function openExternalRepertoireScore(title,url) {
   const owner=CRepoSupabase.user()?.id;
   const files=(state.scoreLibrary?.files||[]).filter(file=>owner && file.path.split('/')[0]===owner);
@@ -4252,6 +4242,7 @@ function switchTab(tab){
   document.getElementById('concertsView').classList.toggle('active',tab==='concerts');
   document.getElementById('scoreLibraryView').classList.toggle('active',tab==='scores');
   document.getElementById('performancesView').classList.toggle('active',tab==='performances');
+  if(tab==='practice')renderPracticePlan();
   if(tab==='concerts')renderConcertPlans();
   if(tab==='scores')renderScoreLibrary();
   if(tab==='performances')renderTimeline();
