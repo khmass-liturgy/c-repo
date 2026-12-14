@@ -4,6 +4,7 @@ window.ScoreReader = (() => {
   const viewer = document.getElementById('scoreViewer');
   const stage = document.getElementById('scoreViewerStage');
   const toggle = document.getElementById('scoreScrollToggle');
+  const touch = document.getElementById('scoreScrollTouch');
   const speed = document.getElementById('scoreScrollSpeed');
   const rate = document.getElementById('scoreScrollRate');
   const speedKey = 'guitar_score_scroll_px_per_second';
@@ -11,6 +12,7 @@ window.ScoreReader = (() => {
   let session = null;
   let frame = 0;
   let ready = false;
+  const navigation = window.ScoreNavigation?.create(stage, stop, updateControls);
 
   try {
     const saved = Number(localStorage.getItem(speedKey));
@@ -32,31 +34,48 @@ window.ScoreReader = (() => {
     frame = 0;
     toggle.textContent = '▶ 자동 스크롤';
     toggle.setAttribute('aria-pressed', 'false');
+    touch.setAttribute('aria-pressed', 'false');
+    touch.setAttribute('aria-label', '자동 스크롤 시작');
+    touch.firstElementChild.textContent = '▶';
   }
 
   function updateControls() {
-    toggle.disabled = !ready || stage.scrollHeight <= stage.clientHeight + 1;
+    toggle.disabled = touch.disabled = speed.disabled = !ready || stage.scrollHeight <= stage.clientHeight + 1;
     if (toggle.disabled && frame) stop();
   }
 
-  toggle.addEventListener('click', () => {
+  function toggleScroll() {
     if (frame) { stop(); return; }
     if (!ready || toggle.disabled) return;
-    if (stage.scrollTop >= stage.scrollHeight - stage.clientHeight - 1) stage.scrollTop = 0;
+    navigation?.hide();
+    if (stage.scrollTop >= stage.scrollHeight - stage.clientHeight - 1) {
+      stage.scrollTop = 0;
+      navigation?.reset();
+    }
     let previous = performance.now();
     let remainder = 0;
     function advance(now) {
       remainder += Number(speed.value) * Math.min(now - previous, 100) / 1000;
       previous = now;
       const pixels = Math.floor(remainder);
-      if (pixels > 0) { stage.scrollTop += pixels; remainder -= pixels; }
+      if (pixels > 0) {
+        const before = stage.scrollTop;
+        stage.scrollTop += pixels;
+        remainder -= pixels;
+        if (navigation?.advance(before) === 'fine') { stop(); return; }
+      }
       if (stage.scrollTop >= stage.scrollHeight - stage.clientHeight - 1) { stop(); return; }
       frame = requestAnimationFrame(advance);
     }
     toggle.textContent = 'Ⅱ 일시정지';
     toggle.setAttribute('aria-pressed', 'true');
+    touch.setAttribute('aria-pressed', 'true');
+    touch.setAttribute('aria-label', '자동 스크롤 일시정지');
+    touch.firstElementChild.textContent = 'Ⅱ';
     frame = requestAnimationFrame(advance);
-  });
+  }
+  toggle.addEventListener('click', toggleScroll);
+  touch.addEventListener('click', toggleScroll);
   stage.addEventListener('pointerdown', stop);
   stage.addEventListener('wheel', stop, {passive:true});
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
@@ -65,7 +84,8 @@ window.ScoreReader = (() => {
   function dispose() {
     stop();
     ready = false;
-    toggle.disabled = true;
+    navigation?.clear();
+    updateControls();
     const old = session;
     session = null;
     old?.controller.abort();
@@ -97,6 +117,7 @@ window.ScoreReader = (() => {
     if (session !== current) return;
     stop();
     ready = false;
+    navigation?.clear();
     updateControls();
     current.observer?.disconnect();
     const box = message(current.external
@@ -207,6 +228,7 @@ window.ScoreReader = (() => {
       current.observer.observe(slot);
     }
     stage.replaceChildren(pages);
+    navigation?.scanPdf(pdf);
   }
 
   async function open({title, fileName = '', mimeType = '', getUrl, getFile, file, external = false, libraryChoices, onSelectLibrary}) {
@@ -241,8 +263,14 @@ window.ScoreReader = (() => {
       } else {
         const image = document.createElement('img');
         image.alt = current.title;
-        image.onload = () => { if (session === current) { ready = true; updateControls(); } };
+        image.onload = () => {
+          if (session !== current) return;
+          ready = true;
+          updateControls();
+          navigation?.scanImage(image);
+        };
         image.onerror = () => showFallback(current);
+        if (!blob && !external) image.crossOrigin = 'anonymous';
         if (blob) current.blobUrl = URL.createObjectURL(blob);
         image.src = current.blobUrl || current.url;
         stage.replaceChildren(image);

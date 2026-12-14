@@ -318,13 +318,30 @@ h1 em { font-style:italic; color:var(--gold); }
 .score-viewer-bar { flex:0 0 auto; min-height:54px; display:flex; align-items:center; gap:10px; padding:6px 12px; background:#1d1d1d; }
 .score-viewer-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; font-size:15px; }
 .score-viewer-button { min-width:42px; min-height:42px; padding:7px 11px; color:#fff; background:#333; border:1px solid #555; border-radius:4px; font:inherit; cursor:pointer; }
-.score-viewer-stage { flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; background:#262626; }
+.score-workspace { flex:1 1 auto; min-height:0; position:relative; }
+.score-viewer-stage { position:absolute; inset:0; overflow:auto; overscroll-behavior:contain; background:#262626; overflow-anchor:none; }
+.score-viewer-stage::after { content:""; display:block; height:var(--score-tail,0); }
+.score-rail { position:absolute; right:2px; top:12%; height:50%; width:40px; display:flex; justify-content:center; padding:10px 0; border-radius:24px; background:#21212170; opacity:.68; }
+.score-rail:focus-within,.score-rail:hover { opacity:1; background:#212121bd; }
+.score-rail input { margin:0; width:100%; height:100%; writing-mode:vertical-lr; direction:rtl; touch-action:none; accent-color:#e6c58a; cursor:pointer; }
+.score-corner { position:absolute; bottom:0; right:0; width:clamp(80px,22%,210px); height:min(26%,160px); background:transparent; border:none; touch-action:manipulation; cursor:pointer; }
+.score-corner span { position:absolute; bottom:8px; right:8px; width:44px; height:44px; line-height:44px; color:#fff; font-size:20px; border-radius:50%; background:#212121bc; }
+.score-corner:disabled,.score-rail:has(input:disabled) { display:none; }
+.score-repeat-panel { position:absolute; right:0; top:0; width:min(360px,100%); max-height:100%; overflow:auto; overscroll-behavior:contain; background:#232323; padding:14px; box-shadow:0 5px 20px #0005; font-size:14px; line-height:1.55; }
+.score-repeat-panel header,.score-repeat-row { display:flex; gap:8px; align-items:center; justify-content:space-between; margin-bottom:6px; }
+.score-repeat-row button:first-child { flex:1; text-align:left; }
+.score-repeat-panel select { flex:1; background:#333; color:white; height:42px; border-radius:4px; }
+.score-repeat-panel input { accent-color:#e6c58a; vertical-align:middle; width:18px; height:18px; }
+#scoreRepeatStatus { margin:8px 0; color:#efd4a6; }
+#scoreRepeatNotice { position:absolute; top:6px; left:50%; transform:translateX(-50%); background:#151515da; color:white; padding:6px 12px; border-radius:5px; pointer-events:none; text-align:center; font-size:14px; width:max-content; max-width:85%; }
+#scoreRepeatNotice:empty { display:none; }
+.score-workspace.marking .score-viewer-stage { cursor:crosshair; }
+.score-workspace.marking .score-corner,.score-workspace.marking .score-rail { display:none; }
 .score-viewer-stage img, .score-page { display:block; width:100%; margin:0 auto; background:white; }
 .score-page + .score-page { margin-top:6px; }
 .score-page canvas { display:block; width:100%; height:100%; }
 .score-scroll-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px 12px; padding:5px 10px; background:#252525; }
-.score-scroll-bar label { display:flex; gap:8px; align-items:center; }
-.score-scroll-bar input { width:clamp(76px,18vw,180px); accent-color:#e6c58a; }
+.score-scroll-bar .score-viewer-button { font-size:14px; padding:6px 9px; }
 .score-scroll-bar output { min-width:5ch; font-variant-numeric:tabular-nums; }
 .score-viewer-stage .score-message { padding:16px; text-align:center; line-height:1.6; }
 .score-message a { color:#f0ce93; }
@@ -339,6 +356,9 @@ html.score-request-loading .app { display:none; }
 html.score-request-loading .direct-score-loading { display:flex; }
 @media (max-width:700px) {
   .score-viewer-bar { min-height:58px; }
+  .score-scroll-bar { gap:6px; padding-inline:4px; font-size:13px; }
+  .score-scroll-bar .score-viewer-button { font-size:13px; padding-inline:6px; }
+  .score-rail { width:30px; right:0; }
   .score-viewer-title { font-size:13px; }
   .score-viewer-button { min-width:46px; min-height:46px; }
   .score-file-open, .score-file-label, .score-file-delete { min-height:46px; }
@@ -1675,10 +1695,28 @@ html.score-request-loading .direct-score-loading { display:flex; }
   </div>
   <div class="score-scroll-bar">
     <button class="score-viewer-button" type="button" id="scoreScrollToggle" aria-pressed="false" disabled>▶ 자동 스크롤</button>
-    <label>속도 <input id="scoreScrollSpeed" type="range" min="1" max="60" step="1" value="12"></label>
     <output for="scoreScrollSpeed" id="scoreScrollRate">12 px/초</output>
+    <button class="score-viewer-button" type="button" id="scoreRepeatToggle" aria-controls="scoreRepeatPanel" aria-expanded="false" disabled>반복 기호</button>
   </div>
-  <div class="score-viewer-stage" id="scoreViewerStage"></div>
+  <div class="score-workspace">
+    <div class="score-viewer-stage" id="scoreViewerStage"></div>
+    <label class="score-rail" title="위로 밀면 빨라집니다"><input aria-label="자동 스크롤 속도" aria-orientation="vertical" id="scoreScrollSpeed" type="range" min="1" max="60" step="1" value="12" disabled></label>
+    <button type="button" class="score-corner" id="scoreScrollTouch" aria-label="자동 스크롤 시작" aria-pressed="false" disabled><span aria-hidden="true">▶</span></button>
+    <div id="scoreRepeatNotice" role="status"></div>
+    <section id="scoreRepeatPanel" class="score-repeat-panel" aria-label="반복 기호 설정" hidden>
+      <header><label><input id="scoreRepeatAuto" type="checkbox" checked> 반복 구간 자동 이동</label>
+        <button class="score-viewer-button" type="button" id="scoreRepeatClose">닫기</button></header>
+      <div id="scoreRepeatStatus" role="status"></div>
+      <div class="score-repeat-row"><select id="scoreRepeatType" aria-label="추가할 기호"></select>
+        <button class="score-viewer-button" type="button" id="scoreRepeatAdd">위치 지정</button></div>
+      <div id="scoreRepeatList"></div>
+      <div class="score-repeat-row">
+        <button class="score-viewer-button" type="button" id="scoreRepeatReset">처음부터 연주</button>
+        <button class="score-viewer-button" type="button" id="scoreRepeatRestore">자동 인식 복원</button>
+      </div>
+      기호를 누르면 해당 줄로 이동합니다. 잘못된 기호는 지우고 위치를 다시 지정하세요. 수정 사항은 이 기기에 저장됩니다.
+    </section>
+  </div>
 </div>
 <div class="modal-overlay" id="scoreLibraryCategoryModal" onclick="if(event.target===this)closeScoreLibraryCategoryModal()">
   <div class="modal" style="max-width:440px">
@@ -1711,7 +1749,8 @@ html.score-request-loading .direct-score-loading { display:flex; }
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
 <script src="supabase-config.js"></script>
 <script src="supabase-storage.js"></script>
-<script src="score-reader.js"></script>
+<script src="score-navigation.js"></script>
+<script src="score-reader.js?v=repeat1"></script>
 
 <script>
 /* ══════════════ INITIAL DATA ══════════════ */
