@@ -209,7 +209,7 @@ window.ScoreReader = (() => {
     stage.replaceChildren(pages);
   }
 
-  async function open({title, fileName = '', mimeType = '', getUrl, file, external = false, libraryChoices, onSelectLibrary}) {
+  async function open({title, fileName = '', mimeType = '', getUrl, getFile, file, external = false, libraryChoices, onSelectLibrary}) {
     dispose();
     const current = {title:title || '악보', controller:new AbortController(), external, libraryChoices, onSelectLibrary};
     session = current;
@@ -224,7 +224,7 @@ window.ScoreReader = (() => {
       else lock.release().catch(() => {});
     }).catch(() => {});
     try {
-      let blob = file;
+      let blob = file || (getFile && await getFile());
       if (!blob) current.url = await getUrl();
       if (session !== current) return;
       const path = current.url ? new URL(current.url, location.href).pathname : fileName;
