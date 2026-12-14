@@ -321,6 +321,7 @@ h1 em { font-style:italic; color:var(--gold); }
 .score-workspace { flex:1 1 auto; min-height:0; position:relative; }
 .score-viewer-stage { position:absolute; inset:0; overflow:auto; overscroll-behavior:contain; background:#262626; overflow-anchor:none; }
 .score-viewer-stage::after { content:""; display:block; height:var(--score-tail,0); }
+.score-repeat-point { pointer-events:none; position:absolute; transform:translate(-50%,-50%); width:clamp(18px,3.2%,46px); height:clamp(28px,5vw,84px); border:2px solid #bb5100; border-radius:6px; background:#ffb5263d; box-shadow:0 0 0 2px #fff9; }
 .score-rail { position:absolute; right:2px; top:12%; height:50%; width:40px; display:flex; justify-content:center; padding:10px 0; border-radius:24px; background:#21212170; opacity:.68; }
 .score-rail:focus-within,.score-rail:hover { opacity:1; background:#212121bd; }
 .score-rail input { margin:0; width:100%; height:100%; writing-mode:vertical-lr; direction:rtl; touch-action:none; accent-color:#e6c58a; cursor:pointer; }
@@ -1714,7 +1715,7 @@ html.score-request-loading .direct-score-loading { display:flex; }
         <button class="score-viewer-button" type="button" id="scoreRepeatReset">처음부터 연주</button>
         <button class="score-viewer-button" type="button" id="scoreRepeatRestore">자동 인식 복원</button>
       </div>
-      기호를 누르면 해당 줄로 이동합니다. 잘못된 기호는 지우고 위치를 다시 지정하세요. 수정 사항은 이 기기에 저장됩니다.
+      괄호 안은 왼쪽부터의 위치입니다. 기호를 누르면 해당 마디에 표시가 나타납니다. 잘못된 기호는 지우고 위치를 다시 지정하세요. 수정 사항은 이 기기에 저장됩니다.
     </section>
   </div>
 </div>
@@ -1749,7 +1750,7 @@ html.score-request-loading .direct-score-loading { display:flex; }
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
 <script src="supabase-config.js"></script>
 <script src="supabase-storage.js"></script>
-<script src="score-navigation.js"></script>
+<script src="score-navigation.js?v=repeat2"></script>
 <script src="score-reader.js?v=repeat1"></script>
 
 <script>
