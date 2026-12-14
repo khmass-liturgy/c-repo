@@ -127,6 +127,25 @@
     if (error) throw error;
   }
 
+  async function readRecoveredScore(id, size, expectedHash) {
+    const api = getClient();
+    if (!api || !currentUser) throw new Error('악보를 열려면 로그인해주세요.');
+    const owner = currentUser.id;
+    const chunks = [];
+    const count = Math.ceil(size / 294912);
+    for (let part = 0; part < count; part++) {
+      const { data, error } = await api.from('repertoire_score_imports').select('data')
+        .eq('owner_id', owner).eq('file_id', id).eq('part', part).single();
+      if (error) throw error;
+      chunks.push(Uint8Array.from(atob(data.data), ch => ch.charCodeAt(0)));
+    }
+    const file = new Blob(chunks, { type: 'application/pdf' });
+    const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
+    const hash = Array.from(bytes, n => n.toString(16).padStart(2,'0')).join('');
+    if (file.size !== size || hash !== expectedHash) throw new Error('악보 파일을 다시 불러와 주세요.');
+    return file;
+  }
+
   async function listActiveScoreShares(paths) {
     if (!currentUser) throw new Error('Supabase 계정에 로그인한 뒤 링크를 관리해주세요.');
     if (!Array.isArray(paths) || paths.length === 0) return [];
@@ -165,7 +184,6 @@
 
   root.CRepoSupabase = Object.freeze({
     configured, init, user, signInWithPassword, resetPassword, updatePassword, signOut, load, save,
-    uploadScore, createScoreUrl, deleteScore, listActiveScoreShares, replaceScoreShare, revokeScoreShare, dispose
+    uploadScore, createScoreUrl, deleteScore, readRecoveredScore, listActiveScoreShares, replaceScoreShare, revokeScoreShare, dispose
   });
 })(window);
-
