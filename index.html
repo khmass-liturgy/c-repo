@@ -318,9 +318,16 @@ h1 em { font-style:italic; color:var(--gold); }
 .score-viewer-bar { flex:0 0 auto; min-height:54px; display:flex; align-items:center; gap:10px; padding:6px 12px; background:#1d1d1d; }
 .score-viewer-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; font-size:15px; }
 .score-viewer-button { min-width:42px; min-height:42px; padding:7px 11px; color:#fff; background:#333; border:1px solid #555; border-radius:4px; font:inherit; cursor:pointer; }
-.score-viewer-stage { flex:1 1 auto; min-height:0; display:flex; justify-content:center; overflow:auto; background:#262626; }
-.score-viewer-stage iframe { width:100%; height:100%; min-height:100%; border:0; background:#fff; }
-.score-viewer-stage img { max-width:100%; max-height:100%; width:auto; height:auto; object-fit:contain; align-self:center; }
+.score-viewer-stage { flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; background:#262626; }
+.score-viewer-stage img, .score-page { display:block; width:100%; margin:0 auto; background:white; }
+.score-page + .score-page { margin-top:6px; }
+.score-page canvas { display:block; width:100%; height:100%; }
+.score-scroll-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px 12px; padding:5px 10px; background:#252525; }
+.score-scroll-bar label { display:flex; gap:8px; align-items:center; }
+.score-scroll-bar input { width:clamp(76px,18vw,180px); accent-color:#e6c58a; }
+.score-scroll-bar output { min-width:5ch; font-variant-numeric:tabular-nums; }
+.score-viewer-stage .score-message { padding:16px; text-align:center; line-height:1.6; }
+.score-message a { color:#f0ce93; }
 body.score-viewer-open { overflow:hidden; }
 /* khcg에서 연 악보는 자료실 화면을 거치지 않고 바로 뷰어로 연결한다. */
 html.score-request-loading body { background:#111; }
@@ -1666,6 +1673,11 @@ html.score-request-loading .direct-score-loading { display:flex; }
     <strong class="score-viewer-title" id="scoreViewerTitle">악보</strong>
     <button class="score-viewer-button" id="scoreFullscreenBtn" type="button" onclick="toggleScoreFullscreen()">전체 화면</button>
   </div>
+  <div class="score-scroll-bar">
+    <button class="score-viewer-button" type="button" id="scoreScrollToggle" aria-pressed="false" disabled>▶ 자동 스크롤</button>
+    <label>속도 <input id="scoreScrollSpeed" type="range" min="1" max="60" step="1" value="12"></label>
+    <output for="scoreScrollSpeed" id="scoreScrollRate">12 px/초</output>
+  </div>
   <div class="score-viewer-stage" id="scoreViewerStage"></div>
 </div>
 <div class="modal-overlay" id="scoreLibraryCategoryModal" onclick="if(event.target===this)closeScoreLibraryCategoryModal()">
@@ -1699,6 +1711,7 @@ html.score-request-loading .direct-score-loading { display:flex; }
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
 <script src="supabase-config.js"></script>
 <script src="supabase-storage.js"></script>
+<script src="score-reader.js"></script>
 
 <script>
 /* ══════════════ INITIAL DATA ══════════════ */
@@ -1968,7 +1981,6 @@ let metronomeBeats=Math.min(6,Math.max(2,parseInt(localStorage.getItem('guitar_m
 let metronomeRunning=false, metronomeTimerId=null, metronomeBeatIndex=0, metronomeAudioContext=null;
 let tunerRunning=false, tunerStream=null, tunerAudioContext=null, tunerAnalyser=null, tunerInputGain=null, tunerFrameId=null, tunerLastSampleAt=0;
 let performanceTimerRunning=false, performanceTimerElapsedMs=0, performanceTimerStartedAt=0, performanceTimerId=null;
-let scoreWakeLock=null;
 let scoreLibrarySelectedCategoryId='all';
 let editingScoreLibraryCategoryId=null;
 let scoreLibraryShareStatusKey='';
@@ -2732,7 +2744,7 @@ function renderCategories() {
       item.querySelector('.score-btn')?.addEventListener('click', e => {
         e.preventDefault(); e.stopPropagation();
         if (d.scoreStoragePath) openStoredScore(d.scoreStoragePath,d.scoreFileName,d.scoreMimeType,p.title);
-        else { const url=safeExternalUrl(d.scoreLink); if(url) window.open(url,'_blank','noopener'); }
+        else { const url=safeExternalUrl(d.scoreLink); if(url) ScoreReader.open({title:p.title, getUrl:()=>url, external:true}); }
       });
       const upBtn = item.querySelector('.move-up-btn');
       if (upBtn) upBtn.addEventListener('click', e => movePiece(e, cat.id, p.title, -1));
@@ -3510,39 +3522,12 @@ async function removeEditingScore() {
   } finally { if(button)button.disabled=false; }
 }
 
-async function openStoredScore(path,fileName,mimeType,title) {
+function openStoredScore(path,fileName,mimeType,title) {
   if(!path)return;
-  const viewer=document.getElementById('scoreViewer'), stage=document.getElementById('scoreViewerStage');
-  stage.replaceChildren();
-  document.getElementById('scoreViewerTitle').textContent=title||fileName||'악보';
-  viewer.classList.add('open'); document.body.classList.add('score-viewer-open');
-  document.documentElement.classList.remove('score-request-loading');
-  try {
-    const url=await CRepoSupabase.createScoreUrl(path,3600);
-    const type=mimeType||'';
-    if(type==='application/pdf'||/\.pdf$/i.test(fileName||'')) {
-      const frame=document.createElement('iframe');
-      frame.title=`${title||fileName||'악보'} PDF`; frame.src=url; frame.setAttribute('allowfullscreen','');
-      stage.appendChild(frame);
-    } else {
-      const image=document.createElement('img'); image.alt=title||fileName||'악보'; image.src=url;
-      stage.appendChild(image);
-    }
-    try { scoreWakeLock=await navigator.wakeLock?.request('screen')||null; } catch(error) { scoreWakeLock=null; }
-  } catch(error) {
-    closeScoreViewer(); document.documentElement.classList.remove('score-request-loading'); showToast(error.message||'악보를 불러오지 못했습니다. 로그인 상태를 확인해주세요');
-  }
+  return ScoreReader.open({title:title||fileName, fileName:fileName||path, mimeType, getUrl:()=>CRepoSupabase.createScoreUrl(path,3600)});
 }
 
-async function closeScoreViewer() {
-  const viewer=document.getElementById('scoreViewer');
-  if(!viewer)return;
-  viewer.classList.remove('open'); document.body.classList.remove('score-viewer-open');
-  document.getElementById('scoreViewerStage')?.replaceChildren();
-  try { await scoreWakeLock?.release(); } catch(error) {}
-  scoreWakeLock=null;
-  if(document.fullscreenElement) { try { await document.exitFullscreen(); } catch(error) {} }
-}
+function closeScoreViewer() { ScoreReader.close(); }
 
 async function toggleScoreFullscreen() {
   const viewer=document.getElementById('scoreViewer');
@@ -4514,4 +4499,3 @@ initializeSupabaseSync();
 </script>
 </body>
 </html>
-
