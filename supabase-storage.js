@@ -99,6 +99,20 @@
     return data;
   }
 
+  async function scorePreferences(owner, pieceKey, changes) {
+    const api = getClient();
+    if (!api || !owner || currentUser?.id !== owner) throw new Error('계정 연결을 확인해주세요.');
+    const table = api.from('score_preferences');
+    const query = changes
+      ? table.upsert({ ...changes, owner_id:owner, piece_key:pieceKey }, { onConflict:'owner_id,piece_key' })
+          .select('speed,navigation').single()
+      : table.select('speed,navigation').eq('owner_id',owner).eq('piece_key',pieceKey).maybeSingle();
+    const {data,error} = await query;
+    if (error) throw error;
+    if (currentUser?.id !== owner) throw new Error('계정이 변경되었습니다.');
+    return data;
+  }
+
   function getScoreStorage() {
     const supabaseClient = getClient();
     if (!supabaseClient) throw new Error('Supabase 프로젝트 설정이 필요합니다.');
@@ -184,6 +198,6 @@
 
   root.CRepoSupabase = Object.freeze({
     configured, init, user, signInWithPassword, resetPassword, updatePassword, signOut, load, save,
-    uploadScore, createScoreUrl, deleteScore, readRecoveredScore, listActiveScoreShares, replaceScoreShare, revokeScoreShare, dispose
+    scorePreferences, uploadScore, createScoreUrl, deleteScore, readRecoveredScore, listActiveScoreShares, replaceScoreShare, revokeScoreShare, dispose
   });
 })(window);

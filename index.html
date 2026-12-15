@@ -317,6 +317,7 @@ h1 em { font-style:italic; color:var(--gold); }
 .score-viewer.open { display:flex; }
 .score-viewer-bar { flex:0 0 auto; min-height:54px; display:flex; align-items:center; gap:10px; padding:6px 12px; background:#1d1d1d; }
 .score-viewer-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; font-size:15px; }
+#scoreSyncStatus { color:#dcc693; font-size:12px; white-space:nowrap; }
 .score-viewer-button { min-width:42px; min-height:42px; padding:7px 11px; color:#fff; background:#333; border:1px solid #555; border-radius:4px; font:inherit; cursor:pointer; }
 .score-workspace { flex:1 1 auto; min-height:0; position:relative; }
 .score-viewer-stage { position:absolute; inset:0; overflow:auto; overscroll-behavior:contain; background:#262626; overflow-anchor:none; }
@@ -1692,6 +1693,7 @@ html.score-request-loading .direct-score-loading { display:flex; }
   <div class="score-viewer-bar">
     <button class="score-viewer-button" type="button" onclick="closeScoreViewer()" aria-label="악보 닫기">✕</button>
     <strong class="score-viewer-title" id="scoreViewerTitle">악보</strong>
+    <span id="scoreSyncStatus" role="status"></span>
     <button class="score-viewer-button" id="scoreFullscreenBtn" type="button" onclick="toggleScoreFullscreen()">전체 화면</button>
   </div>
   <div class="score-scroll-bar">
@@ -1749,9 +1751,9 @@ html.score-request-loading .direct-score-loading { display:flex; }
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
 <script src="supabase-config.js"></script>
-<script src="supabase-storage.js"></script>
-<script src="score-navigation.js?v=repeat2"></script>
-<script src="score-reader.js?v=repeat1"></script>
+<script src="supabase-storage.js?v=prefs1"></script>
+<script src="score-navigation.js?v=prefs1"></script>
+<script src="score-reader.js?v=prefs1"></script>
 
 <script>
 /* ══════════════ INITIAL DATA ══════════════ */
@@ -3549,12 +3551,16 @@ function linkRepertoireScore(data,file) {
   saveAll();
 }
 
+function pieceReaderKey(title) {
+  return 'piece:'+(state.pieces[title]?.readerId || title);
+}
+
 function openRepertoireScore(title) {
   const d=getPieceData(title);
   if(d.scoreStoragePath)return openStoredScore(d.scoreStoragePath,d.scoreFileName,d.scoreMimeType,title);
   const source=d.recoveredScore;
   if(source && CRepoSupabase.user()?.id===source.owner) {
-    return ScoreReader.open({title,fileName:source.name,mimeType:'application/pdf',
+    return ScoreReader.open({title,pieceKey:pieceReaderKey(title),fileName:source.name,mimeType:'application/pdf',
       getFile:()=>CRepoSupabase.readRecoveredScore(source.id,source.size,source.sha)});
   }
   const url=safeExternalUrl(d.scoreLink);
@@ -3580,7 +3586,7 @@ function openExternalRepertoireScore(title,url) {
   const matches=file=>words(label(file)).includes(words(title));
   const choices=files.slice().sort((a,b)=>Number(matches(b))-Number(matches(a))||label(a).localeCompare(label(b),'ko'));
   return ScoreReader.open({
-    title, getUrl:()=>url, external:true,
+    title, pieceKey:pieceReaderKey(title), getUrl:()=>url, external:true,
     libraryChoices:choices.map(file=>({id:file.id,label:label(file)})),
     onSelectLibrary:id=>{
       if(!owner || CRepoSupabase.user()?.id!==owner)return;
@@ -3595,7 +3601,10 @@ function openExternalRepertoireScore(title,url) {
 
 function openStoredScore(path,fileName,mimeType,title) {
   if(!path)return;
-  return ScoreReader.open({title:title||fileName, fileName:fileName||path, mimeType, getUrl:()=>CRepoSupabase.createScoreUrl(path,3600)});
+  const matching=Object.keys(state.pieces).filter(name=>state.pieces[name]?.scoreStoragePath===path);
+  const piece=matching.includes(title)?title:matching.length===1?matching[0]:null;
+  const pieceKey=piece?pieceReaderKey(piece):'file:'+path;
+  return ScoreReader.open({title:title||fileName, pieceKey, imageKey:path, fileName:fileName||path, mimeType, getUrl:()=>CRepoSupabase.createScoreUrl(path,3600)});
 }
 
 function closeScoreViewer() { ScoreReader.close(); }
@@ -3699,6 +3708,7 @@ function saveModal() {
   if(newTitle!==editingPiece){
     if(categories.some(c=>c.pieces.some(p=>p.title===newTitle&&p.title!==editingPiece))){showToast('같은 이름의 곡이 이미 있습니다');return;}
     const previousTitle=editingPiece;
+    d.readerId ||= previousTitle;
     state.pieces[newTitle]=state.pieces[previousTitle];delete state.pieces[previousTitle];
     categories.forEach(c=>{const p=c.pieces.find(p=>p.title===previousTitle);if(p)p.title=newTitle;});
     (state.concertPlans||[]).forEach(plan=>plan.pieces.forEach(item=>{if(item.title===previousTitle)item.title=newTitle;}));
@@ -3770,7 +3780,7 @@ function saveNewPiece() {
   if(fileId&&!scoreFile){showToast('선택한 자료실 악보를 찾을 수 없습니다. 목록을 새로 확인해주세요');return;}
   if(categories.some(c=>c.pieces.some(p=>p.title===title))){showToast('같은 이름의 곡이 이미 있습니다');return;}
   getCatById(catId).pieces.push({title,composer});
-  state.pieces[title]={status,performances:[],memo:PIECE_PRACTICE_NOTES[title]||'',lastPlayed:null,duration:DEFAULT_DURATIONS[title]??null};
+  state.pieces[title]={readerId:newScoreObjectId(),status,performances:[],memo:PIECE_PRACTICE_NOTES[title]||'',lastPlayed:null,duration:DEFAULT_DURATIONS[title]??null};
   if(scoreFile)Object.assign(state.pieces[title],{scoreStoragePath:scoreFile.path,scoreFileName:scoreFile.fileName||scoreFile.title||'악보',scoreMimeType:scoreFile.mimeType||'',scoreLibraryFileId:scoreFile.id});
   saveAll();closeAddModal();render();showToast(`"${title}" 추가됨`);
 }

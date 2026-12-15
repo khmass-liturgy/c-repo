@@ -211,6 +211,7 @@ window.ScoreNavigation = (() => {
       highlightTimer=setTimeout(removeHighlight,2900);
     }
     let used = new Set(), returning = null, scanning = false, incomplete = false;
+    let automatic = true;
     const reset = () => { used.clear(); returning=null; };
     function notice(text, permanent=false) {
       clearTimeout(noticeTimer);
@@ -300,9 +301,7 @@ window.ScoreNavigation = (() => {
     }
     function save() {
       if (!key) return;
-      const custom=marks.length!==detected.length || marks.some(m=>!detected.includes(m));
-      try { localStorage.setItem(key,JSON.stringify({marks:custom?marks:null,auto:auto.checked})); }
-      catch { notice('이 기기에 변경 사항을 저장하지 못했습니다.'); }
+      job.prefs.saveNavigation(key,{marks,automatic,auto:auto.checked});
     }
     function render() {
       marks.sort((a,b)=>a.p-b.p || a.y-b.y || a.x-b.x);
@@ -332,7 +331,7 @@ window.ScoreNavigation = (() => {
         jump.onclick=()=>{ hide(); go(m); reset(); };
         del.textContent='삭제';
         del.setAttribute('aria-label',jump.textContent+' 삭제');
-        del.onclick=()=>{ marks=marks.filter(v=>v!==m); render(); save(); };
+        del.onclick=()=>{ automatic=false; marks=marks.filter(v=>v!==m); render(); save(); };
         row.append(jump,del);
         list.append(row);
       }
@@ -341,7 +340,7 @@ window.ScoreNavigation = (() => {
     button.onclick=()=>panel.hidden?show():hide();
     el('Close').onclick=hide;
     el('Reset').onclick=()=>{ hide(); reset(); stage.scrollTop=0; document.getElementById('scoreScrollToggle').click(); };
-    el('Restore').onclick=()=>{ marks=detected.slice(); render(); save(); };
+    el('Restore').onclick=()=>{ automatic=true; marks=detected.slice(); render(); save(); };
     auto.onchange=()=>{ reset(); layout(); if (!scanning) save(); };
     el('Add').onclick=()=>{
       hide();
@@ -356,6 +355,7 @@ window.ScoreNavigation = (() => {
       const rect=pages[p].getBoundingClientRect();
       const y=(e.clientY-rect.top)/rect.height;
       const line=systems[p]?.find(v=>Math.abs(v-y)<.025);
+      automatic=false;
       marks.push({p,type:pending,x:(e.clientX-rect.left)/rect.width,y:line ?? y});
       show(); render(); save();
     });
@@ -370,23 +370,27 @@ window.ScoreNavigation = (() => {
       render();
       return job;
     }
-    function finish(id) {
+    function finish(id,legacyId=id) {
       scanning=false;
       auto.disabled=false;
-      key=id && 'score-routes-v1:'+id;
+      key=id;
       marks=detected.slice();
+      automatic=true;
       try {
-        const saved=key && JSON.parse(localStorage.getItem(key));
+        const saved=job.prefs.readNavigation(key,legacyId,incomplete?null:detected);
         if (saved) auto.checked=saved.auto!==false;
-        if (saved && Array.isArray(saved.marks) && saved.marks.every(m=>pages[m.p] &&
+        if (saved && (!saved.automatic || incomplete || !marks.length) && Array.isArray(saved.marks) &&
+            saved.marks.every(m=>m && Number.isInteger(m.p) && pages[m.p] && Number.isFinite(m.x) && Number.isFinite(m.y) &&
             Object.hasOwn(labels,m.type) && m.y>=0 && m.y<=1 && m.x>=0 && m.x<=1)) {
           marks=saved.marks;
+          automatic=!!saved.automatic;
         }
       } catch {}
       render();
     }
-    async function scanPdf(pdf) {
+    async function scanPdf(pdf,prefs) {
       const current=begin();
+      current.prefs=prefs;
       for (let p=0;p<pages.length;p++) {
         await new Promise(resolve=>setTimeout(resolve,30));
         if (job!==current) return;
@@ -416,9 +420,9 @@ window.ScoreNavigation = (() => {
       }
       finish(pdf.fingerprints[0]);
     }
-    function scanImage(image) {
-      begin();
-      let id;
+    function scanImage(image,prefs,imageKey) {
+      begin().prefs=prefs;
+      let id=imageKey;
       try {
         const canvas=document.createElement('canvas');
         const scale=Math.min(1280/image.naturalWidth,2200/image.naturalHeight);
@@ -435,7 +439,7 @@ window.ScoreNavigation = (() => {
         for (let i=1;i<data.length;i+=4) hash=Math.imul(hash^data[i],16777619);
         id='image-'+hash;
       } catch { incomplete=true; }
-      finish(id);
+      finish(imageKey || id,id);
     }
     return {clear,hide,reset,advance,scanPdf,scanImage};
   }

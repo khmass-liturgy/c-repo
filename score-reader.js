@@ -14,20 +14,128 @@ window.ScoreReader = (() => {
   let ready = false;
   const navigation = window.ScoreNavigation?.create(stage, stop, updateControls);
 
-  try {
-    const saved = Number(localStorage.getItem(speedKey));
-    if (saved >= 1 && saved <= 60) speed.value = String(saved);
-  } catch {}
+  const syncStatus = document.getElementById('scoreSyncStatus');
+  const writes = new Map();
+  function stored(key) {
+    try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
+  }
+  const validSpeed = value => Number.isInteger(value) && value>=1 && value<=60;
+
+  function preferences(current, pieceKey) {
+    const account = window.CRepoSupabase;
+    const owner = account?.user()?.id;
+    const key = 'reader-v1:'+JSON.stringify([owner||null,pieceKey]);
+    const cache = stored(key) || {};
+    const values = cache.values || {};
+    const pending = cache.pending || {};
+    let timer, loading = !!owner, online = false, inFlight;
+    const active = () => session===current && owner===account?.user()?.id;
+    const status = text => { if (active()) syncStatus.textContent=text; };
+    function persist() {
+      try { localStorage.setItem(key,JSON.stringify({values,pending})); return true; }
+      catch { return false; }
+    }
+    function applySpeed() {
+      const legacy = stored(speedKey);
+      speed.value = String(validSpeed(values.speed)?values.speed:validSpeed(legacy)?legacy:12);
+      displaySpeed();
+    }
+    function flush() {
+      clearTimeout(timer);
+      if (!owner || owner!==account.user()?.id || !Object.keys(pending).length) return;
+      if (inFlight) return inFlight;
+      const patch = {...pending};
+      status('저장 중…');
+      // Serialize writes across close/reopen. Only upsert fields actually changed.
+      const task = (writes.get(key)||Promise.resolve()).then(async ()=>{
+        try {
+          await account.scorePreferences(owner,pieceKey,patch);
+          for (const field of Object.keys(patch)) {
+            if (pending[field]===patch[field]) delete pending[field];
+          }
+          online=true;
+          if (!Object.keys(pending).length) status('☁ 저장됨');
+          persist();
+        } catch {
+          online=false;
+          status(persist()?'동기화 대기':'저장 실패');
+        }
+      }).finally(()=>{
+        inFlight=null;
+        if (writes.get(key)===task) writes.delete(key);
+        if (Object.keys(pending).some(field=>pending[field]!==patch[field])) flush();
+      });
+      inFlight=task;
+      writes.set(key,task);
+      return task;
+    }
+    function change(patch,delay=0) {
+      if (!active()) return;
+      Object.assign(values,patch);
+      if (owner) Object.assign(pending,patch);
+      const cached=persist();
+      if (!owner) { status(cached?'기기에 저장됨':'저장 실패'); return; }
+      clearTimeout(timer);
+      status('저장 중…');
+      if (delay) timer=setTimeout(flush,delay);
+      else flush();
+    }
+    async function load() {
+      applySpeed();
+      if (!owner) { status('기기에 저장'); return; }
+      status('설정 불러오는 중…');
+      try {
+        while (writes.has(key)) await writes.get(key);
+        if (!active()) return;
+        // A previous viewer may have finished saving after this viewer opened.
+        const latest=stored(key);
+        if (latest) {
+          for (const field of Object.keys(pending)) delete pending[field];
+          Object.assign(pending,latest.pending);
+        }
+        const remote=await account.scorePreferences(owner,pieceKey);
+        if (!active()) return;
+        online=true;
+        Object.assign(values,remote||{},pending);
+        applySpeed();
+        persist();
+        status(remote?'☁ 동기화됨':'☁ 자동 저장');
+      } catch { status('기기 설정 사용'); }
+      finally { loading=false; }
+      if (active() && Object.keys(pending).length) flush();
+    }
+    function readNavigation(id,legacyId,detected) {
+      const legacy=legacyId && stored('score-routes-v1:'+legacyId);
+      const saved=values.navigation;
+      const matching=saved && saved.id===id;
+      const migrate=legacy && (!saved || (matching && saved.automatic && !saved.edited));
+      const config=migrate ? legacy : matching ? saved : null;
+      const initial={};
+      if (online && !validSpeed(values.speed)) initial.speed=Number(speed.value);
+      if (online && id && (migrate || (!saved && detected))) {
+        initial.navigation={id,auto:config?.auto!==false,marks:config?.marks||detected,
+          automatic:!config?.marks,edited:!!migrate};
+      }
+      if (Object.keys(initial).length) change(initial);
+      return config || (saved?{auto:saved.auto}:null);
+    }
+    const loaded=load();
+    return {loaded,flush,readNavigation,
+      saveNavigation:(id,settings)=>change({navigation:{...settings,id,edited:true}}),
+      speedChanged:()=>{ if (values.speed!==Number(speed.value)) change({speed:Number(speed.value)},300); },
+      retry:()=>{ if (!loading) flush(); }
+    };
+  }
 
   function displaySpeed() {
     rate.textContent = speed.value + ' px/초';
     speed.setAttribute('aria-valuetext', '초당 ' + speed.value + '픽셀');
   }
   displaySpeed();
-  speed.addEventListener('input', displaySpeed);
-  speed.addEventListener('change', () => {
-    try { localStorage.setItem(speedKey, speed.value); } catch {}
-  });
+  speed.addEventListener('input', () => { displaySpeed(); session?.prefs.speedChanged(); });
+  speed.addEventListener('change', () => { session?.prefs.speedChanged(); session?.prefs.flush(); });
+  window.addEventListener('online', () => session?.prefs.retry());
+  window.addEventListener('pagehide', () => session?.prefs.flush());
 
   function stop() {
     cancelAnimationFrame(frame);
@@ -87,6 +195,8 @@ window.ScoreReader = (() => {
     navigation?.clear();
     updateControls();
     const old = session;
+    old?.prefs.flush();
+    syncStatus.textContent='';
     session = null;
     old?.controller.abort();
     old?.observer?.disconnect();
@@ -154,7 +264,7 @@ window.ScoreReader = (() => {
       choose.onclick = () => picker.click();
       picker.onchange = () => {
         const file = picker.files[0];
-        if (file) open({title:current.title, fileName:file.name, mimeType:file.type, file});
+        if (file) open({title:current.title, pieceKey:current.pieceKey, fileName:file.name, mimeType:file.type, file});
       };
       box.append(choose, picker);
     }
@@ -228,13 +338,15 @@ window.ScoreReader = (() => {
       current.observer.observe(slot);
     }
     stage.replaceChildren(pages);
-    navigation?.scanPdf(pdf);
+    navigation?.scanPdf(pdf,current.prefs);
   }
 
-  async function open({title, fileName = '', mimeType = '', getUrl, getFile, file, external = false, libraryChoices, onSelectLibrary}) {
+  async function open({title, pieceKey, imageKey, fileName = '', mimeType = '', getUrl, getFile, file, external = false, libraryChoices, onSelectLibrary}) {
     dispose();
     const current = {title:title || '악보', controller:new AbortController(), external, libraryChoices, onSelectLibrary};
     session = current;
+    current.pieceKey=pieceKey||'piece:'+(title||fileName);
+    current.prefs=preferences(current,current.pieceKey);
     document.getElementById('scoreViewerTitle').textContent = current.title;
     viewer.classList.add('open');
     document.body.classList.add('score-viewer-open');
@@ -248,6 +360,7 @@ window.ScoreReader = (() => {
     try {
       let blob = file || (getFile && await getFile());
       if (!blob) current.url = await getUrl();
+      await current.prefs.loaded;
       if (session !== current) return;
       const path = current.url ? new URL(current.url, location.href).pathname : fileName;
       if (external && !/\.(pdf|jpe?g|png|webp)$/i.test(path)) {
@@ -267,7 +380,7 @@ window.ScoreReader = (() => {
           if (session !== current) return;
           ready = true;
           updateControls();
-          navigation?.scanImage(image);
+          navigation?.scanImage(image,current.prefs,imageKey);
         };
         image.onerror = () => showFallback(current);
         if (!blob && !external) image.crossOrigin = 'anonymous';

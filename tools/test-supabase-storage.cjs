@@ -29,6 +29,7 @@ async function main() {
   const user = { id: '00000000-0000-4000-8000-000000000001', email: 'player@example.com' };
   const remote = { payload: { categories: [], state: { pieces: {}, collapsed: {} } }, updated_at: '2026-09-17T00:00:00Z' };
   let authCallback;
+  const preferences = new Map();
   const client = {
     auth: {
       getSession: async () => ({ data: { session: { user } }, error: null }),
@@ -40,6 +41,26 @@ async function main() {
     },
     from(table) {
       calls.push(['from', table]);
+      if (table === 'score_preferences') {
+        const filter = {};
+        const query = {
+          select() { return query; },
+          eq(key, value) { filter[key] = value; return query; },
+          upsert(data, options) {
+            assert.equal(options.onConflict, 'owner_id,piece_key');
+            assert.equal(data.owner_id, user.id);
+            filter.piece_key = data.piece_key;
+            preferences.set(data.piece_key, {...preferences.get(data.piece_key), ...data});
+            return query;
+          },
+          async single() { return { data: preferences.get(filter.piece_key) }; },
+          async maybeSingle() {
+            assert.equal(filter.owner_id, user.id);
+            return query.single();
+          }
+        };
+        return query;
+      }
       return {
         select(columns) {
           calls.push(['select', columns]);
@@ -107,7 +128,16 @@ async function main() {
   assert.ok(calls.filter(call => call[0] === 'storage').every(call => call[1] === 'scores'));
   assert.equal(calls.find(call => call[0] === 'signedUrl')[2], 3600);
 
+  await api.scorePreferences(user.id, 'piece:A', {speed:12, navigation:{auto:false, marks:[]}});
+  await api.scorePreferences(user.id, 'piece:B', {speed:35});
+  await api.scorePreferences(user.id, 'piece:A', {speed:22});
+  const first = await api.scorePreferences(user.id, 'piece:A');
+  assert.equal(first.speed, 22);
+  assert.equal(first.navigation.auto, false);
+  assert.equal((await api.scorePreferences(user.id, 'piece:B')).speed, 35);
+  await assert.rejects(api.scorePreferences('another-user', 'piece:A'));
   authCallback('SIGNED_OUT', null);
+  await assert.rejects(api.scorePreferences(user.id, 'piece:A', {speed:55}));
   assert.equal(api.user(), null);
   await api.signOut();
   assert.equal(calls.find(call => call[0] === 'signOut')[1].scope, 'local');
