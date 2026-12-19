@@ -17,11 +17,11 @@ let scheduled = 0;
 const context = vm.createContext({
   console, document: { getElementById: id => id === 'concertPlansContainer' ? container : id === 'concertPiecePick_auto' ? { value: '첫 곡' } : null },
   localStorage: { setItem: (key, value) => storage.set(key, value), getItem: key => storage.get(key) },
-  scheduleCloudSave: () => scheduled++, showToast() {}, render() {}, fillDefaultDurations() {}, seedPracticeNotes() {}
+  cloudUser:{id:'owner'}, scheduleCloudSave: () => scheduled++, showToast() {}, render() {}, fillDefaultDurations() {}, seedPracticeNotes() {}
 });
 vm.runInContext(`let state, categories, cloudApplyingRemote=false;\n` + [
   'ensureScoreLibrary', 'ensureConcertPlans', 'getPieceMeta', 'practiceEscape', 'parseDurationInput', 'formatDuration',
-  'saveAll', 'loadAll', 'safeExternalUrl', 'validPracticePayload', 'applyCloudPayload', 'deletePiece',
+  'saveAll', 'safeExternalUrl', 'validPracticePayload', 'applyCloudPayload', 'deletePiece',
   'newConcertPlan', 'getConcertPlan', 'concertSourcePieces', 'concertPieceData', 'concertMusicDuration', 'addConcertPiece',
   'concertCommentDuration', 'concertDuration', 'formatConcertDate', 'concertTimeSummary',
   'archiveConcertPlan', 'copyArchivedConcert', 'renderConcertArchives', 'renderConcertPlans', 'scorePathIsArchived'
@@ -72,9 +72,8 @@ assert.ok(container.innerHTML.includes('user-id/score-id/score.pdf'));
 run("state.pieces['첫 곡'].duration=999; categories[0].pieces[0].composer='변경된 작곡가'; deletePiece('둘째 곡');");
 assert.equal(run('concertDuration(state.concertArchives[0])'), 465, 'Archive time survives repertoire edit/delete');
 assert.equal(run('JSON.stringify(state.concertArchives[0])'), JSON.stringify(archived));
-run('state={}; categories=[]; loadAll();');
-assert.equal(run('JSON.stringify(state.concertArchives[0])'), JSON.stringify(archived), 'Local reload retains archive');
-run(`applyCloudPayload(JSON.parse(localStorage.getItem('guitar_repertory_v4')));`);
+assert.equal(storage.has('guitar_repertory_v4'),false,'Private archive is never cached for visitors');
+run('const remote=JSON.parse(JSON.stringify({categories,state})); state={}; categories=[]; applyCloudPayload(remote);');
 assert.equal(run('JSON.stringify(state.concertArchives[0])'), JSON.stringify(archived), 'Cloud payload apply retains archive');
 run('copyArchivedConcert(0); ensureConcertPlans();');
 assert.equal(run('state.concertPlans[0].pieces.length'), 2, 'Copy retains deleted repertoire song');

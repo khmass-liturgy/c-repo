@@ -35,7 +35,7 @@ function isScorePath(value: unknown) {
   if (typeof value !== 'string') return false;
   const parts = value.split('/');
   return parts.length === 4 && isUuid(parts[0]) && parts[1] === 'library'
-    && isUuid(parts[2]) && /^score\.(pdf|jpg|png|webp)$/i.test(parts[3]);
+    && isUuid(parts[2]) && /^[^\/%?#\\\x00-\x1f\x7f]+\.(pdf|jpg|png|webp)$/i.test(parts[3]);
 }
 
 async function serveSharedScore(req: Request, origin: string | null) {
@@ -146,4 +146,3 @@ Deno.serve(async (req: Request) => {
   if (req.method === 'POST') return createSharedScore(req, origin);
   return notFound(origin);
 });
-

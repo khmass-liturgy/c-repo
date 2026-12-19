@@ -50,11 +50,15 @@ const context = vm.createContext({
   document: { getElementById: id => elements[id] || null },
   CRepoSupabase: {
     user: () => loggedIn,
+    revokeKhcg: async ()=>{}, listActiveScoreShares: async ()=>[],
     uploadScore: async (path, file) => { uploaded.push({ path, file }); return { path }; },
     deleteScore: async path => { deleted.push(path); }
   },
   localStorage: { setItem: (key, value) => stored.set(key, value), getItem: key => stored.get(key) },
-  scheduleCloudSave() {},
+  scheduleCloudSave() {stored.set('remote',JSON.stringify({state:context.state}));},
+  cloudUser:loggedIn, scoreLibraryActiveShares:new Map(), khcgGrants:new Map(),
+  scoreLibraryShareError:'', scoreLibraryShareStatusKey:'ready', scoreLibraryShareLoadingKey:'',
+  currentScoreShareStatusKey:()=> 'ready', refreshScoreLibraryShareStatus(){}, khcgMemberPanel:()=>'',
   showToast: message => messages.push(message),
   render() {},
   openConfirm: (message, callback) => { confirmCallback = callback; },
@@ -68,10 +72,10 @@ const context = vm.createContext({
 vm.runInContext([
   'practiceEscape', 'ensureScoreLibrary', 'newScoreObjectId', 'newScoreObjectPath', 'saveAll', 'formatScoreFileSize',
   'renderScoreLibrary', 'openScoreLibraryCategoryModal', 'closeScoreLibraryCategoryModal',
-  'saveScoreLibraryCategory', 'toggleScoreLibraryKhcgPublic', 'deleteScoreLibraryCategory', 'moveScoreLibraryFile',
+  'saveScoreLibraryCategory', 'deleteScoreLibraryCategory', 'moveScoreLibraryFile',
   'handleScoreLibraryUpload', 'deleteScoreLibraryFile', 'getPieceData', 'setScoreEditorState',
   'populateScoreLibraryPicker', 'scorePathIsArchived', 'scorePathIsReferenced',
-  'attachLibraryScoreToPiece', 'removeEditingScore', 'populateNewPieceScorePicker', 'saveNewPiece'
+  'linkRepertoireScore', 'attachLibraryScoreToPiece', 'removeEditingScore', 'populateNewPieceScorePicker', 'saveNewPiece'
 ].map(source).join('\n'), context);
 const run = code => vm.runInContext(code, context);
 
@@ -79,15 +83,14 @@ async function main() {
   assert.equal(run('ensureScoreLibrary()'), true, 'Old records receive an empty library');
   assert.equal(run('state.scoreLibrary.files.length'), 0);
   run("state.scoreLibrary.categories.push({id:'legacy',name:'기존 카테고리'}); ensureScoreLibrary();");
-  assert.equal(run("state.scoreLibrary.categories[0].khcgPublic"), true, 'Existing categories become available to KHCG on migration');
+  assert.equal(run("state.scoreLibrary.categories[0].khcgPublic"), false, 'Existing categories remain private on migration');
   run("state.scoreLibrary.categories=[];");
 
   run("openScoreLibraryCategoryModal(); document.getElementById('scoreLibraryCategoryName').value='바흐'; saveScoreLibraryCategory();");
   assert.equal(run('state.scoreLibrary.categories.length'), 1);
   const firstCategoryId = run('state.scoreLibrary.categories[0].id');
   assert.equal(run('state.scoreLibrary.categories[0].khcgPublic'), false, 'New categories start private to KHCG');
-  run(`toggleScoreLibraryKhcgPublic('${firstCategoryId}')`);
-  assert.equal(run('state.scoreLibrary.categories[0].khcgPublic'), true);
+  assert.ok(!html.includes('function toggleScoreLibraryKhcgPublic'));
   assert.equal(run('scoreLibrarySelectedCategoryId'), firstCategoryId);
 
   run("document.getElementById('scoreLibraryCategoryName').value='바흐'; saveScoreLibraryCategory();");
@@ -136,14 +139,12 @@ async function main() {
   run(`moveScoreLibraryFile('${fileId}','${secondCategoryId}')`);
   assert.equal(run('state.scoreLibrary.files[0].categoryId'), secondCategoryId);
   run("khcgScorePickerMode=true; scoreLibrarySelectedCategoryId='all'; renderScoreLibrary();");
-  assert.ok(!container.innerHTML.includes('바흐_무반주_1006.pdf'), 'KHCG picker hides files in private categories');
-  run(`toggleScoreLibraryKhcgPublic('${secondCategoryId}')`);
-  assert.equal(run(`state.scoreLibrary.categories.find(item=>item.id==='${secondCategoryId}').khcgPublic`), true);
-  run(`scoreLibrarySelectedCategoryId='${secondCategoryId}'; renderScoreLibrary();`);
-  assert.ok(container.innerHTML.includes('바흐_무반주_1006.pdf'), 'KHCG picker shows files after their category is public');
-  assert.ok(container.innerHTML.includes('data-library-pick'), 'Public score can be selected from the KHCG picker');
+  assert.ok(container.innerHTML.includes('바흐_무반주_1006.pdf'), 'Owner can select a private file for sharing');
+  assert.ok(container.innerHTML.includes('data-library-pick'));
+  assert.equal(context.khcgGrants.size,0,'Opening picker does not grant access');
   run("khcgScorePickerMode=false; scoreLibrarySelectedCategoryId='all'; renderScoreLibrary();");
-  assert.equal(JSON.parse(stored.get('guitar_repertory_v4')).state.scoreLibrary.files[0].categoryId, secondCategoryId,
+  assert.equal(stored.has('guitar_repertory_v4'),false);
+  assert.equal(JSON.parse(stored.get('remote')).state.scoreLibrary.files[0].categoryId, secondCategoryId,
     'Category move is persisted');
 
   run(`deleteScoreLibraryCategory('${secondCategoryId}')`);
@@ -157,7 +158,7 @@ async function main() {
   run(`deleteScoreLibraryCategory('${secondCategoryId}')`);
   await confirmCallback();
   assert.equal(run('state.scoreLibrary.categories.length'), 1);
-  assert.ok(JSON.parse(stored.get('guitar_repertory_v4')).state.scoreLibrary);
+  assert.ok(JSON.parse(stored.get('remote')).state.scoreLibrary);
 
   loggedIn = null;
   run(`scoreLibrarySelectedCategoryId='${firstCategoryId}'`);

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>KHCG · 공유 악보</title>
+<style>
+body{background:#101214;color:#efeae1;font:16px/1.75 system-ui,sans-serif;margin:0}
+main{max-width:440px;margin:12vh auto;padding:24px;overflow-wrap:anywhere}
+h1{font-size:24px;color:#e3be7a}
+button,a{display:inline-block;margin:8px 6px 0 0;padding:12px 16px;border:0;border-radius:6px;background:#e3be7a;color:#191813;font:inherit;text-decoration:none;cursor:pointer}
+[hidden]{display:none}iframe,img{display:block;width:100%;border:0}iframe{height:100dvh}
+</style>
+</head>
+<body>
+<main><h1>KHCG 공유 악보</h1>
+<p id="status" role="status">단원 로그인을 확인하고 있습니다…</p>
+<a id="login" hidden href="../khcg/" target="_blank" rel="noopener">KHCG 단원 로그인</a>
+<button id="request" hidden>열람 승인 신청</button>
+<button onclick="location.reload()">다시 확인</button></main>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+<script src="supabase-config.js"></script>
+<script>
+const statusText=document.querySelector('#status'), box=document.querySelector('main');
+const requestButton=document.querySelector('#request'), loginLink=document.querySelector('#login');
+const id=new URLSearchParams(location.search).get('share');
+let objectUrl, generation=0;
+function clearViewer(){
+  generation++;
+  document.querySelector('iframe,img')?.remove();
+  if(objectUrl)URL.revokeObjectURL(objectUrl);
+  objectUrl=null;
+  box.hidden=false;
+  requestButton.hidden=loginLink.hidden=true;
+}
+async function view(user, request=false){
+  clearViewer();
+  const current=generation;
+  if(!user){
+    statusText.textContent='KHCG 단원으로 로그인한 뒤 이 화면에서 다시 확인하세요.';
+    loginLink.hidden=false;
+    return;
+  }
+  try {
+    const token=await user.getIdToken();
+    if(current!==generation)return;
+    const response=await fetch(window.C_REPO_SUPABASE.url+'/functions/v1/khcg-score?share='+encodeURIComponent(id),{
+      method:request?'POST':'GET',headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error'
+    });
+    if(current!==generation)return;
+    if(response.status===403||response.status===202){
+      statusText.textContent=(response.status===202?'승인을 신청했습니다. 담당자에게 회원 코드를 알려주세요.':'담당자의 회원 승인이 필요합니다. 신청하면 계정 이메일과 회원 코드가 담당자에게 전달됩니다.')+' 회원 코드 '+user.uid;
+      requestButton.hidden=response.status===202;
+      requestButton.onclick=()=>view(user,true);
+      return;
+    }
+    if(response.status===404){statusText.textContent='공유가 중단되었거나 유효하지 않은 링크입니다.';return;}
+    if(!response.ok)throw new Error();
+    const file=await response.blob();
+    if(current!==generation)return;
+    if(!['application/pdf','image/png','image/jpeg','image/webp'].includes(file.type))throw new Error();
+    objectUrl=URL.createObjectURL(file);
+    const viewer=document.createElement(file.type==='application/pdf'?'iframe':'img');
+    viewer.title='공유받은 악보';
+    viewer.src=objectUrl;
+    box.hidden=true;
+    document.body.appendChild(viewer);
+  } catch { if(current===generation)statusText.textContent='열람 권한을 확인하지 못했습니다. KHCG 로그인 상태를 확인해주세요.'; }
+}
+window.addEventListener('pagehide',clearViewer);
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
+if(!/^[a-f0-9-]{36}$/.test(id||'')) statusText.textContent='올바른 악보 링크를 열어주세요.';
+else try {
+  firebase.initializeApp({
+    apiKey: "AIzaSyDzkdnSQqFNG9vG54CAaT8xTi6pJxl8mOQ",
+    authDomain: "khmasscg.firebaseapp.com",
+    projectId: "khmasscg",
+    appId: "1:618708075654:web:fe60dda22f97a878df3d07"
+  });
+  firebase.auth().onAuthStateChanged(user=>view(user));
+} catch {statusText.textContent='KHCG에 연결할 수 없습니다. 다시 시도해주세요.';}
+</script>
+</body></html>

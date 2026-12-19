@@ -75,6 +75,17 @@
     if (error) throw error;
   }
 
+  async function studioResources(id) {
+    const api = getClient();
+    if (!api || !id || currentUser?.id !== id) throw new Error('로그인이 필요합니다.');
+    const verified = await api.auth.getUser();
+    if (verified.error || verified.data.user?.id !== id) throw new Error('계정을 확인할 수 없습니다.');
+    const { data, error } = await api.from('studio_access')
+      .select('resources').eq('user_id', id).maybeSingle();
+    if (error) throw error;
+    return data?.resources || null;
+  }
+
   async function load() {
     const supabaseClient = getClient();
     if (!supabaseClient || !currentUser) return null;
@@ -165,10 +176,11 @@
     if (!Array.isArray(paths) || paths.length === 0) return [];
     const { data, error } = await getClient().from('score_shares')
       .select('id,score_path,created_at')
-      .in('score_path', paths)
+      .eq('owner_id', currentUser.id)
       .is('revoked_at', null);
     if (error) throw error;
-    return data || [];
+    const allowed = new Set(paths);
+    return (data || []).filter(row => allowed.has(row.score_path));
   }
 
   async function replaceScoreShare(path) {
@@ -191,12 +203,42 @@
     if (error) throw error;
   }
 
+  async function khcgAccess() {
+    const owner = currentUser.id;
+    const [scores, members] = await Promise.all([
+      getClient().from('khcg_score_grants').select('id,score_path').eq('owner_id',owner),
+      getClient().from('khcg_studio_members').select('member_uid,email,verified,approved').eq('owner_id',owner)
+    ]);
+    if (scores.error || members.error) throw scores.error || members.error;
+    return {scores:scores.data, members:members.data};
+  }
+
+  async function shareWithKhcg(path) {
+    const { data, error } = await getClient().from('khcg_score_grants')
+      .insert({owner_id:currentUser.id,score_path:path}).select('id,score_path').single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function revokeKhcg(path) {
+    const { error } = await getClient().from('khcg_score_grants')
+      .delete().eq('owner_id',currentUser.id).eq('score_path',path);
+    if (error) throw error;
+  }
+
+  async function approveKhcg(uid, approved) {
+    const { error } = await getClient().from('khcg_studio_members')
+      .update({approved}).eq('owner_id',currentUser.id).eq('member_uid',uid).select('approved').single();
+    if (error) throw error;
+  }
+
   function dispose() {
     authSubscription?.unsubscribe();
     authSubscription = null;
   }
 
   root.CRepoSupabase = Object.freeze({
+    studioResources, khcgAccess, shareWithKhcg, revokeKhcg, approveKhcg,
     configured, init, user, signInWithPassword, resetPassword, updatePassword, signOut, load, save,
     scorePreferences, uploadScore, createScoreUrl, deleteScore, readRecoveredScore, listActiveScoreShares, replaceScoreShare, revokeScoreShare, dispose
   });

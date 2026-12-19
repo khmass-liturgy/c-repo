@@ -1,7 +1,9 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" class="studio-locked">
 <head>
 <meta charset="UTF-8">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>나의 클래식 기타 연습실</title>
 <meta name="theme-color" content="#090b0d">
@@ -1168,6 +1170,17 @@ html.score-request-loading .direct-score-loading { display:flex; }
   .tab-bar { overflow-x:auto; scrollbar-width:thin; }
   .tab-btn { flex:0 0 auto; padding:10px 13px; white-space:nowrap; }
 }
+html.studio-locked body > :not(#cloudModal):not(script),
+html.studio-locked #cloudModal [onclick="closeCloudModal()"] { display:none!important; }
+html.studio-locked #cloudModal {
+  display:flex!important; opacity:1; pointer-events:auto;
+  background:radial-gradient(ellipse at 50% 22%,#28231e,#0c0d10 72%);
+}
+html.studio-locked #cloudModal .modal { transform:none; border-top:2px solid var(--gold); }
+html.studio-locked #cloudModal .modal-title { color:var(--gold); font-size:25px; }
+.khcg-members { margin:12px 0; color:var(--cream); line-height:1.8; font-size:13px; }
+.khcg-members summary { color:var(--gold); cursor:pointer; }
+.khcg-member { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; border-bottom:1px solid var(--border); margin:8px 0; overflow-wrap:anywhere; }
 </style>
 </head>
 <body>
@@ -1633,11 +1646,8 @@ html.score-request-loading .direct-score-loading { display:flex; }
 <!-- ══ Supabase 계정/동기화 모달 ══ -->
 <div class="modal-overlay" id="cloudModal" onclick="if(event.target===this)closeCloudModal()">
   <div class="modal" style="max-width:440px">
-    <div class="modal-title" style="margin-bottom:6px">☁ Supabase 계정 동기화</div>
-    <p style="font-size:12.5px;color:var(--muted);line-height:1.6;margin-bottom:18px">
-      이메일 주소를 아이디로 사용하고 비밀번호로 로그인합니다.
-      로그인하면 레퍼토리와 연습 기록을 다른 기기에서도 불러올 수 있습니다.
-    </p>
+    <div class="modal-title" style="margin-bottom:6px">나의 연습실</div>
+    <p style="font-size:13px;color:var(--muted);line-height:1.6;margin-bottom:18px">본인 계정으로만 열 수 있는 개인 연습실입니다.</p>
 
     <form id="cloudAuthForm" autocomplete="on" novalidate onsubmit="event.preventDefault(); submitCloudAuth();">
     <div class="form-row" id="cloudEmailRow">
@@ -1652,7 +1662,7 @@ html.score-request-loading .direct-score-loading { display:flex; }
       <label class="form-label" for="cloudPasswordConfirm">새 비밀번호 확인</label>
       <input class="form-input" id="cloudPasswordConfirm" name="new-password-confirm" type="password" autocomplete="new-password" placeholder="새 비밀번호를 다시 입력">
     </div>
-    <p id="cloudAuthStatus" role="status" aria-live="polite" style="font-size:12px;color:var(--muted);line-height:1.7;margin:10px 0">기존 매직링크 계정은 비밀번호 설정/재설정을 한 번 진행해야 합니다.</p>
+    <p id="cloudAuthStatus" role="status" aria-live="polite" style="font-size:12px;color:var(--muted);line-height:1.7;margin:10px 0">로그인 상태를 확인하고 있습니다…</p>
 
     <div id="cloudInfoBox" style="display:none; background:var(--bg); border:1px solid var(--border); border-radius:3px; padding:10px 12px; margin-bottom:14px; font-size:12px; color:var(--muted); line-height:1.6;">
       <div>로그인 계정: <strong id="cloudUserEmail" style="color:var(--cream)">-</strong></div>
@@ -1672,8 +1682,7 @@ html.score-request-loading .direct-score-loading { display:flex; }
 
     <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border); font-size:11px; color:var(--muted); line-height:1.7">
       <strong style="color:var(--gold); font-weight:400">데이터 보호</strong><br>
-      각 계정은 데이터베이스 정책(RLS)에 의해 자신의 데이터만 읽고 수정할 수 있습니다.
-      로그인 전에는 이 기기의 로컬 데이터가 유지되고, 처음 로그인할 때 계정 저장소로 옮겨집니다.
+      이 기기에서는 다음 방문부터 자동으로 로그인됩니다. 공용 기기에서는 사용 후 반드시 로그아웃하세요.
     </div>
   </div>
 </div>
@@ -1751,190 +1760,13 @@ html.score-request-loading .direct-score-loading { display:flex; }
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
 <script src="supabase-config.js"></script>
-<script src="supabase-storage.js?v=prefs1"></script>
-<script src="score-navigation.js?v=prefs1"></script>
-<script src="score-reader.js?v=prefs1"></script>
+<script src="supabase-storage.js?v=studio2"></script>
+<script src="score-navigation.js?v=studio2"></script>
+<script src="score-reader.js?v=studio2"></script>
 
 <script>
-/* ══════════════ INITIAL DATA ══════════════ */
-const INITIAL_CATEGORIES = [
-  { id:'bach',    name:'Bach',           icon:'𝄞',
-    pieces:[{ title:'Prelude BWV 998', composer:'J.S. Bach' }] },
-  { id:'lyric',   name:'서정곡',          icon:'♪',
-    pieces:[
-      { title:'Love Waltz', composer:'' },
-      { title:'Liebeslied', composer:'Kreisler' },
-      { title:'Verde Alma', composer:'' },
-      { title:'Melodia Noite', composer:'' },
-      { title:'El Delirio', composer:'' },
-      { title:"Testament d'Amelia", composer:'' },
-    ]},
-  { id:'film',    name:'영화음악',        icon:'🎬',
-    pieces:[
-      { title:'카바티나', composer:'Myers' },
-      { title:'Romance', composer:'' },
-      { title:'My Way / Love Story', composer:'' },
-      { title:'Over the Rainbow', composer:'Arlen' },
-      { title:'Moon River', composer:'Mancini' },
-      { title:'씨네마 천국', composer:'Morricone' },
-    ]},
-  { id:'tarrega', name:'타레가',          icon:'🌹',
-    pieces:[
-      { title:'타레가 로망스', composer:'Tárrega' },
-      { title:'La Lágrima', composer:'Tárrega' },
-      { title:'Adelita', composer:'Tárrega' },
-      { title:'Marieta', composer:'Tárrega' },
-      { title:'Recuerdos de la Alhambra', composer:'Tárrega' },
-    ]},
-  { id:'latin',   name:'남미',            icon:'🌿',
-    pieces:[
-      { title:'Se Ela Perguntar', composer:'Rômulo Jovino' },
-      { title:'Un Día de Noviembre', composer:'Leo Brouwer' },
-      { title:'La Negra', composer:'' },
-      { title:'Venezuelan Waltz 1·2·3', composer:'Lauro' },
-    ]},
-  { id:'barrios', name:'망고레 (Barrios)', icon:'✦',
-    pieces:[
-      { title:'Un Sueño en la Floresta', composer:'Barrios' },
-      { title:'Julia Florida', composer:'Barrios' },
-      { title:'La Catedral 1·2·3', composer:'Barrios' },
-      { title:'El Último Temblor', composer:'Barrios' },
-    ]},
-  { id:'spain',   name:'스페인',          icon:'🏛',
-    pieces:[
-      { title:'Asturias', composer:'Albéniz' },
-      { title:'Serenata Española', composer:'Malats' },
-      { title:'Sevilla', composer:'Albéniz' },
-    ]},
-  { id:'etc',     name:'기타',            icon:'🎸',
-    pieces:[
-      { title:'Wind Song', composer:'' },
-      { title:'Tango in Ski', composer:'' },
-      { title:'고향의 봄', composer:'' },
-    ]},
-];
-
-/* ══════════════ 표준 연주시간 (초 단위) ══════════════
-   클래식 기타 표준 레퍼토리의 일반적인 연주 시간을 조사해 기본값으로 채워둔 것입니다.
-   연주자·템포·반복 여부에 따라 달라질 수 있는 "대략적인 참고값"이며,
-   각 곡 상세화면에서 직접 원하는 값으로 수정할 수 있습니다. */
-const DEFAULT_DURATIONS = {
-  'Prelude BWV 998': 180,          // Bach Prelude (단일 악장) 약 3:00
-  'Liebeslied': 180,               // Kreisler, 3:00
-  "Testament d'Amelia": 150,       // Llobet 카탈루냐 민요 편곡, 2:30
-  '카바티나': 180,                  // Cavatina (Myers), 3:00
-  'Over the Rainbow': 180,
-  'Moon River': 150,
-  '씨네마 천국': 210,                // Cinema Paradiso (Morricone), 3:30
-  '타레가 로망스': 150,
-  'La Lágrima': 120,
-  'Adelita': 90,
-  'Marieta': 120,
-  'Recuerdos de la Alhambra': 240, // Tárrega, 4:00
-  'Un Día de Noviembre': 210,      // Brouwer, 3:30
-  'Un Sueño en la Floresta': 330,  // Barrios, 5:30
-  'Julia Florida': 210,            // Barrios, 3:30
-  'La Catedral 1·2·3': 540,        // Barrios 3악장 전곡, 약 9:00
-  'El Último Temblor': 120,        // Barrios, 2:00
-  'Asturias': 360,                 // Albéniz, 6:00
-  'Serenata Española': 240,        // Malats, 4:00
-  'Sevilla': 270,                  // Albéniz, 4:30
-  '고향의 봄': 120,
-  'Venezuelan Waltz 1·2·3': 360,   // Lauro 왈츠 3곡 모음, 약 6:00
-};
-
-/* 곡별 기본 주의 포인트. 기존에 작성한 메모가 비어 있을 때에만 기록합니다.
-   판본·편곡이 다른 곡은 실제 악보의 운지와 아티큘레이션을 우선하세요. */
-const PIECE_PRACTICE_NOTES = {
-  'Prelude BWV 998':'성부를 따로 노래한 뒤 합치고, 다음 화성에서 불필요하게 남는 저음은 조용히 소거하세요.',
-  'Love Waltz':'3박의 흐름을 밀지 말고, 멜로디가 반주보다 한 겹 앞에서 들리는지 녹음으로 확인하세요.',
-  'Liebeslied':'포지션 이동 직전의 음을 끝까지 유지하고, 비브라토는 중요한 도착음에만 써서 선율을 살리세요.',
-  'Verde Alma':'편곡에서 가장 중요한 성부를 먼저 정하고, 베이스가 멜로디를 덮지 않도록 반주 음량을 낮추세요.',
-  'Melodia Noite':'느린 프레이즈에서 박을 늘이지 말고, 음과 음 사이의 침묵도 메트로놈 안에서 유지하세요.',
-  'El Delirio':'빠른 패시지는 힘으로 밀지 말고 왼손 착지와 오른손 준비를 분리해 연습한 뒤 합치세요.',
-  "Testament d'Amelia":'개방현의 잔향이 화성을 흐리지 않게 필요한 곳만 남기고, 선율의 호흡은 끊기지 않게 연결하세요.',
-  '카바티나':'고음 멜로디의 길이와 음색을 끝까지 지키고, 반주는 한 단계 더 작게 연주하세요.',
-  'Romance':'아르페지오의 박을 고르게 유지하며, 선율음이 패턴에 묻히지 않는지 귀로 분리해 들으세요.',
-  'My Way / Love Story':'프레이즈 끝의 호흡과 다음 포지션을 미리 준비하고, 베이스와 노래 선율의 균형을 녹음으로 확인하세요.',
-  'Over the Rainbow':'큰 도약 전에 왼손의 목표 자리를 먼저 준비하고, 긴 멜로디 음이 짧아지지 않게 들으세요.',
-  'Moon River':'느린 템포에서도 박의 중심을 잃지 말고, 코드 교체 중에도 멜로디가 끊기지 않게 하세요.',
-  '씨네마 천국':'반복되는 주제의 음색과 다이내믹을 통일하고, 넓은 이동은 목적 음을 먼저 소리 내어 확인하세요.',
-  '타레가 로망스':'반주 아르페지오는 작고 일정하게, 고음 멜로디는 프레이즈 끝까지 같은 호흡으로 이어가세요.',
-  'La Lágrima':'A–B–A의 분위기 대비를 분명히 하고, 이동 전 마지막 음의 길이가 사라지지 않게 하세요.',
-  'Adelita':'춤 리듬의 첫 박을 과하게 누르지 말고, 짧은 반주 위에 멜로디가 자연스럽게 떠오르게 하세요.',
-  'Marieta':'왈츠의 3박 흐름을 고르게 유지하며, 포지션 이동 뒤 첫 멜로디 음의 음색을 먼저 확인하세요.',
-  'Recuerdos de la Alhambra':'p-a-m-i 트레몰로는 빠르기보다 균일한 음량과 지속되는 멜로디가 우선이며, 베이스 박을 따로 지키세요.',
-  'Se Ela Perguntar':'브라질 리듬의 당김을 흐리지 말고, 베이스 펄스와 코드 반주의 길이를 분리해 연습하세요.',
-  'Un Día de Noviembre':'반복 화성 속에서도 선율의 긴 호흡을 유지하고, 감정 표현 때문에 기본 박이 늦어지지 않게 하세요.',
-  'La Negra':'리듬형과 저음의 펄스를 먼저 고정한 뒤 멜로디를 얹고, 편곡별 아티큘레이션 표기를 우선하세요.',
-  'Venezuelan Waltz 1·2·3':'각 왈츠의 3박 흐름과 당김을 먼저 말로 세고, 멜로디보다 큰 저음이 나오지 않게 조절하세요.',
-  'Un Sueño en la Floresta':'트레몰로의 선율·베이스를 독립시키고, 넓은 왼손 스트레치와 긴 프레이즈는 느린 연결부터 만드세요.',
-  'Julia Florida':'칸타빌레 선율을 끝까지 유지하고, 바레와 이동 뒤에도 반주 음량이 커지지 않게 하세요.',
-  'La Catedral 1·2·3':'세 악장의 성격을 구분하고, 빠른 악장의 아르페지오는 목표 포지션을 먼저 준비해 긴장을 줄이세요.',
-  'El Último Temblor':'화성 변화의 박을 먼저 확정한 뒤 세부 음을 채우고, 빠른 연결에서 왼손 힘이 쌓이지 않게 하세요.',
-  'Asturias':'반복 아르페지오의 리듬을 고정하고, 도약과 바레는 소리보다 먼저 손 모양을 준비하세요.',
-  'Serenata Española':'춤 리듬의 악센트를 일정하게 유지하고, 짧은 음과 긴 선율의 대비를 과장하지 않게 조절하세요.',
-  'Sevilla':'리듬의 추진력을 잃지 않되 속도로 몰아가지 말고, 포지션 이동 뒤 첫 박이 흔들리지 않게 하세요.',
-  'Wind Song':'편곡 악보에서 선율·베이스·내성을 표시한 뒤, 선율이 반주에 묻히지 않는지 녹음으로 확인하세요.',
-  'Tango in Ski':'탱고의 저음 펄스와 당김 리듬을 분리해 연습하고, 강세가 매번 같은 자리에서 들리는지 확인하세요.',
-  '고향의 봄':'노래하듯 긴 프레이즈를 만들고, 가사 호흡을 떠올리며 프레이즈 끝의 음을 짧게 끊지 마세요.',
-};
-
-const CURATED_REFERENCE_LINKS = {
-  general:{label:'클래식 기타 레슨 자료',url:'https://www.thisisclassicalguitar.com/lessons/'},
-  bach:{label:'IMSLP · BWV 998 원전·판본',url:'https://imslp.org/wiki/Prelude%2C_Fugue_and_Allegro_in_E-flat_major%2C_BWV_998_%28Bach%2C_Johann_Sebastian%29'},
-  tarrega:{label:'Tárrega 곡별 악보·레슨',url:'https://www.thisisclassicalguitar.com/francisco-tarrega-free-sheet-music-pdfs/'},
-  recuerdos:{label:'Recuerdos 악보·트레몰로 레슨',url:'https://www.thisisclassicalguitar.com/recuerdos-de-la-alhambra-tarrega-free-pdf/'},
-  barrios:{label:'Barrios 작품·판본 안내',url:'https://www.thisisclassicalguitar.com/complete-guitar-works-barrios-sheet-music/'},
-  sueno:{label:'Un Sueño 작품 해설·연주 자료',url:'https://www.thisisclassicalguitar.com/un-sueno-en-la-floresta-barrios/'},
-  albeniz:{label:'Asturias 악보·레슨',url:'https://www.thisisclassicalguitar.com/asturias-leyenda-albeniz-guitar/'},
-  brouwer:{label:'Leo Brouwer 작품·레슨 목록',url:'https://www.thisisclassicalguitar.com/leo-brouwer-sheet-music-lessons-classical-guitar/'},
-  lauro:{label:'Antonio Lauro 연주 자료',url:'https://www.thisisclassicalguitar.com/adam-kossler-registro-lauro/'},
-  llobet:{label:'Llobet 편곡 레퍼토리 자료',url:'https://www.thisisclassicalguitar.com/spanish-classical-guitar-sheet-music-tab/'},
-};
-
-/* 작품 정보는 확인 가능한 곡명·작곡자에만 특정 정보를 붙입니다.
-   제목이나 편곡자가 비어 있는 항목은 악보 표지 확인을 안내해 추정을 사실처럼 표시하지 않습니다. */
-const PIECE_RESEARCH = {
-  "Tango en Ski":{"composer":"롤랑 디앙스 (Roland Dyens)","bio":"프랑스의 기타리스트이자 작곡가로, 즉흥연주와 다양한 대중음악 어법을 클래식 기타에 접목했습니다.","description":"악보의 원제는 《Tango en Skaï》입니다. 짧게 끊는 반주와 과장된 선율의 대비가 탱고의 익살스러운 성격을 살립니다."},
-  "Danza Paraguaya No1":{"composer":"아구스틴 바리오스 망고레 (Agustín Barrios Mangoré)","bio":"파라과이 출신의 기타리스트이자 작곡가로, 남미의 춤과 낭만주의 기타 어법을 결합했습니다.","description":"파라과이 춤 리듬을 바탕으로 한 독주곡입니다. 먼저 저음만 연주해 강세를 익힌 다음 선율을 더해 보세요."},
-  "Capricho Arabe":{"composer":"프란시스코 타레가 (Francisco Tárrega)","bio":"스페인의 기타리스트이자 작곡가로, 기타의 음색과 노래하는 선율을 살린 독주곡을 남겼습니다.","description":"‘아랍풍 기상곡’이라는 제목의 세레나데입니다. 도입부에서 주선율로 넘어갈 때 박의 흐름과 음색이 어떻게 바뀌는지 살펴보세요."},
-  "Rosita":{"composer":"프란시스코 타레가 (Francisco Tárrega)","bio":"스페인의 기타리스트이자 작곡가로, 기타 독주를 위한 성격 소품과 편곡을 남겼습니다.","description":"《Rosita》는 경쾌한 폴카입니다. 두 박의 탄력을 살리면서 짧은 음의 길이를 일정하게 맞춰 보세요."},
-  "Love Story":{"composer":"프랑시스 레 (Francis Lai)","bio":"프랑스의 영화음악 작곡가로 《남과 여》와 《러브 스토리》의 음악을 썼습니다.","description":"영화 《러브 스토리》의 주제 선율입니다. 같은 동기가 반복될 때 화음이 바뀌며 선율의 인상이 달라지는 곳을 들어 보세요."},
-  "My Way":{"composer":"클로드 프랑수아 · 자크 르보","bio":"프랑스 대중음악에서 활동한 두 음악가는 원곡 《Comme d’habitude》의 음악을 함께 썼습니다.","description":"프랑스 노래에 폴 앵카가 영어 가사를 붙인 곡입니다. 기타에서는 첫 구절의 낮은 선율과 후반의 고조가 구별되도록 음량을 계획해 보세요."},
-  'Prelude BWV 998':{composer:'J. S. Bach (1685–1750)',bio:'독일 바로크의 작곡가. 대위법과 화성 진행을 통해 여러 성부가 동시에 말하게 만드는 음악을 남겼습니다.',description:'E♭장조의 Prelude, Fuga, Allegro로 된 3악장 작품입니다. 현재 목록은 그중 Prelude 기타 편곡을 뜻합니다.',check:['성부별로 음량과 길이를 표시하기','화성이 바뀔 때 남는 저음 소거하기'],links:['bach']},
-  "Liebeslied":{"composer":"요한 카스파르 메르츠 (J. K. Mertz)","bio":"19세기 빈에서 활동한 기타리스트로, 낭만주의 피아노 음악의 풍부한 반주법을 기타에 담았습니다.","description":"기타 소품집 《Bardenklänge》 Op. 13에 실린 ‘사랑의 노래’입니다. 노래하는 윗성부와 그 아래 흐르는 반주를 번갈아 들어 보세요."},
-  "Testament d'Amelia":{composer:'Miguel Llobet (1878–1938) 편곡',bio:'스페인의 기타리스트·작곡가. 카탈루냐 민요를 정교한 화성과 기타적 울림으로 편곡했습니다.',description:'카탈루냐 민요 El Testament d’Amèlia를 바탕으로 한 편곡입니다. 성가 같은 선율과 섬세한 화성 잔향이 공존합니다.',check:['선율과 내성의 우선순위 표시','개방현 잔향은 화성에 맞는 곳만 남기기'],links:['llobet']},
-  '카바티나':{composer:'Stanley Myers (1930–1993)',bio:'영국의 영화음악 작곡가. 간결한 선율을 강한 정서로 만드는 영화음악으로 알려져 있습니다.',description:'영화 《디어 헌터》로 널리 알려진 기타곡입니다. 단순해 보이는 선율 안에서 음색·호흡·레가토의 완성도가 드러납니다.',check:['고음 선율을 끝까지 유지','반주는 멜로디보다 항상 작게'],links:['general']},
-  'Romance':{composer:'Anonymous · 편곡 판본 확인',bio:'이 제목은 여러 작품과 편곡에 쓰입니다. 널리 연주되는 Spanish Romance라면 전통적으로 작곡자 미상으로 취급됩니다.',description:'현재 목록만으로는 정확한 판본을 단정할 수 없습니다. 악보 표지의 원제와 편곡자를 메모에 적어두면 자료를 더 정확히 연결할 수 있습니다.',check:['아르페지오의 박을 일정하게 유지','멜로디와 반주를 따로 녹음해 균형 확인'],links:['general']},
-  'My Way / Love Story':{composer:'편곡 메들리 · 원곡 정보 확인',bio:'두 영화·대중음악을 묶은 기타 편곡으로 보입니다. 실제 작곡자와 구성은 사용 중인 판본에 따라 달라집니다.',description:'노래 선율의 호흡을 살리는 편곡입니다. 각 곡 전환부에서 템포와 음색을 미리 결정해 두세요.',check:['전환 직전과 직후 2마디를 묶어 연습','베이스보다 주선율을 앞에 두기'],links:['general']},
-  'Over the Rainbow':{composer:'Harold Arlen (1905–1986) · lyric: Yip Harburg',bio:'미국 대중음악 작곡가 Harold Arlen의 대표적인 영화 노래입니다.',description:'영화 《오즈의 마법사》를 위해 쓰인 곡입니다. 큰 음정 도약과 긴 호흡이 노래하듯 들려야 합니다.',check:['도약 전 왼손 목표 위치 선준비','긴 음을 박 끝까지 유지'],links:['general']},
-  'Moon River':{composer:'Henry Mancini (1924–1994) · lyric: Johnny Mercer',bio:'미국의 작곡가·지휘자. 섬세한 선율과 세련된 화성의 영화음악으로 유명합니다.',description:'영화 《티파니에서 아침을》의 주제곡입니다. 느긋하게 들리더라도 안쪽 박은 계속 흐르게 해야 합니다.',check:['메트로놈 저속 박 위에서 레가토 확인','코드 교체 중 선율음 길이 유지'],links:['general']},
-  '씨네마 천국':{composer:'Ennio Morricone (1928–2020) · 일부 주제 Andrea Morricone',bio:'이탈리아의 영화음악 작곡가. 서정적인 선율과 극적인 색채를 결합한 수많은 영화음악을 남겼습니다.',description:'영화 《시네마 천국》의 여러 주제를 엮은 기타 편곡입니다. 판본마다 구성과 길이가 달라 반복 주제의 통일이 중요합니다.',check:['반복 주제마다 같은 음색 기준 정하기','넓은 이동 뒤 첫 음을 따로 점검'],links:['general']},
-  '타레가 로망스':{composer:'Francisco Tárrega (1852–1909)',bio:'스페인 기타리스트·작곡가. 현대 클래식 기타의 음색·운지·레퍼토리 형성에 큰 영향을 주었습니다.',description:'현재 목록의 제목은 편곡·선집에 따라 다를 수 있습니다. 타레가 작품 특유의 아르페지오 반주와 칸타빌레 선율을 분리해 들으세요.',check:['반주 아르페지오의 고른 박 유지','선율 프레이즈 끝을 급히 끊지 않기'],links:['tarrega']},
-  'La Lágrima':{composer:'Francisco Tárrega (1852–1909)',bio:'스페인 기타리스트·작곡가이며, 낭만주의 기타 소품의 핵심 레퍼토리를 남겼습니다.',description:'‘눈물’이라는 뜻의 짧은 전주곡입니다. A–B–A 구조의 분위기 대비와 자연스러운 포지션 이동이 핵심입니다.',check:['A와 B의 음색·다이내믹 대비','이동 전 음의 길이 보존'],links:['tarrega']},
-  'Adelita':{composer:'Francisco Tárrega (1852–1909)',bio:'스페인 기타리스트·작곡가이며, 소품 안에 춤 리듬과 노래 선율을 정교하게 결합했습니다.',description:'마주르카 성격의 소품입니다. 3박 리듬의 춤성은 살리되, 첫 박을 무겁게 눌러 선율이 굳지 않게 하세요.',check:['3박의 무게 중심을 가볍게 세기','짧은 반주 위 선율 돌출'],links:['tarrega']},
-  'Marieta':{composer:'Francisco Tárrega (1852–1909)',bio:'스페인 기타리스트·작곡가이며, 기타를 위한 낭만적 소품을 다수 남겼습니다.',description:'마주르카 리듬을 바탕으로 한 곡입니다. 춤의 흔들림보다 안정된 박과 자연스러운 멜로디를 우선하세요.',check:['포지션 이동 뒤 첫 선율음 확인','3박 리듬을 일정하게 유지'],links:['tarrega']},
-  'Recuerdos de la Alhambra':{composer:'Francisco Tárrega (1852–1909)',bio:'스페인 기타리스트·작곡가. 기타 트레몰로 레퍼토리의 표준을 만든 인물로 평가됩니다.',description:'1896년 그라나다에서 쓴 대표적인 트레몰로 작품입니다. 반복되는 고음으로 지속 선율의 환상을 만들고, 베이스가 화성과 박을 지탱합니다.',check:['p-a-m-i의 음량·간격을 균일하게','베이스와 트레몰로를 분리해 연습'],links:['recuerdos','tarrega']},
-  "Se Ela Perguntar":{"composer":"딜레르만두 헤이스 (Dilermando Reis)","bio":"브라질의 기타리스트이자 작곡가로, 왈츠와 쇼루 등 브라질 기타 레퍼토리를 널리 알렸습니다.","description":"제목은 ‘그녀가 묻거든’이라는 뜻입니다. 기타 독주로 연주할 때에도 노랫말이 놓일 자리에 숨 쉴 틈을 남겨 보세요."},
-  'Un Día de Noviembre':{composer:'Leo Brouwer (1939–)',bio:'쿠바의 기타리스트·작곡가·지휘자. 전통적 기타 어법과 현대적 음향을 폭넓게 결합했습니다.',description:'1968년의 서정적 기타곡입니다. 얇고 투명한 질감 안에서 선율의 방향과 화성 변화가 섬세하게 들려야 합니다.',check:['느린 프레이즈도 안쪽 박 유지','반복 화성마다 음색 변화 계획'],links:['brouwer']},
-  "La Negra":{"composer":"안토니오 라우로 (Antonio Lauro)","bio":"베네수엘라의 기타리스트이자 작곡가로, 자국 춤곡의 리듬을 기타 독주곡으로 발전시켰습니다.","description":"연결된 악보는 라우로의 《Tríptico》 세 번째 곡입니다. 저음의 박을 유지하고 그 위에서 선율의 강세가 어떻게 움직이는지 들어 보세요."},
-  'Venezuelan Waltz 1·2·3':{composer:'Antonio Lauro (1917–1986)',bio:'베네수엘라의 기타리스트·작곡가. 베네수엘라 왈츠를 클래식 기타 레퍼토리로 확장한 대표 작곡가입니다.',description:'베네수엘라 왈츠 모음으로 보입니다. 3박의 유연한 흐름과 당김을 유지하면서 선율이 베이스 위에 떠야 합니다.',check:['각 왈츠의 리듬형을 따로 말로 세기','저음이 멜로디를 덮지 않게 조절'],links:['lauro']},
-  'Un Sueño en la Floresta':{composer:'Agustín Barrios Mangoré (1885–1944)',bio:'파라과이의 기타리스트·작곡가. 낭만적 선율, 남미 리듬, 고난도 기타 기법을 결합한 작품을 남겼습니다.',description:'긴 트레몰로 선율과 넓은 왼손 스트레치, 독립 성부가 결합된 대작입니다. 빠르기보다 지속되는 선율과 긴 프레이즈 설계가 먼저입니다.',check:['트레몰로 선율과 베이스의 독립','스트레치를 잡기 전에 손 모양 선준비'],links:['sueno','barrios']},
-  'Julia Florida':{composer:'Agustín Barrios Mangoré (1885–1944)',bio:'파라과이의 기타리스트·작곡가이며, 기타를 위한 서정적이고 화려한 작품을 다수 남겼습니다.',description:'섬세한 칸타빌레와 반주의 균형이 필요한 서정 소품입니다. 바레와 이동이 음색 변화를 일으키지 않게 하세요.',check:['선율을 따로 연주해 호흡 확인','바레 뒤 반주 음량 다시 점검'],links:['barrios']},
-  'La Catedral 1·2·3':{composer:'Agustín Barrios Mangoré (1885–1944)',bio:'파라과이의 기타리스트·작곡가. 바로크적 대위법부터 낭만적 서정성까지 넓은 언어를 기타에 담았습니다.',description:'전주·안단테 종교풍·빠른 악장으로 이어지는 3악장 작품입니다. 악장별 성격 대비와 빠른 악장의 아르페지오 안정성이 중요합니다.',check:['악장마다 별도의 템포·음색 목표 설정','빠른 패턴은 목표 포지션을 먼저 준비'],links:['barrios']},
-  'El Último Temblor':{composer:'Agustín Barrios Mangoré (1885–1944)',bio:'파라과이의 기타리스트·작곡가로, 기타의 화려함과 노래하는 선율을 결합했습니다.',description:'현재 연주 판본의 구조와 반복 표기를 먼저 확인하세요. 빠른 연결에서도 화성 변화의 박이 먼저 들리게 만드는 것이 핵심입니다.',check:['화성 변화 지점에 박 표시','왼손 힘이 쌓이면 즉시 템포 낮추기'],links:['barrios']},
-  'Asturias':{composer:'Isaac Albéniz (1860–1909)',bio:'스페인의 피아니스트·작곡가. 스페인 민속적 어법을 피아노 음악에 녹여낸 후기 낭만주의 작곡가입니다.',description:'원래 피아노곡 Asturias (Leyenda)로, 기타를 위해 쓰인 곡은 아니지만 기타 편곡의 대표 레퍼토리가 되었습니다. 안달루시아 풍의 추진력과 중간부의 서정성이 대비됩니다.',check:['반복 리듬을 메트로놈으로 고정','바레·도약 전 손 모양을 먼저 준비'],links:['albeniz']},
-  'Serenata Española':{composer:'Joaquín Malats (1872–1912) · 기타 편곡 Francisco Tárrega',bio:'Malats는 스페인 피아니스트·작곡가이며, 이 곡은 Tárrega의 기타 편곡으로 널리 연주됩니다.',description:'경쾌한 스페인풍 세레나데입니다. 춤 리듬의 악센트와 노래하는 선율의 대비를 명확하게 하세요.',check:['짧은 음과 긴 선율의 대비','강세가 매번 같은 자리에서 들리게'],links:['tarrega']},
-  'Sevilla':{composer:'Isaac Albéniz (1860–1909)',bio:'스페인 민속적 리듬과 색채를 피아노 음악에 담아낸 작곡가입니다.',description:'Suite Española의 Sevilla를 바탕으로 한 기타 편곡입니다. 세비야나스풍 리듬의 추진력을 유지하면서 이동 뒤 첫 박을 안정시켜야 합니다.',check:['리듬의 첫 박을 흔들리지 않게','전환 전 다음 포지션 선준비'],links:['albeniz']},
-  'Tango in Ski':{composer:'제목·판본 확인 필요',bio:'이 표기는 Roland Dyens의 Tango en Skaï와 혼동될 수 있습니다. 악보 표지로 정확한 제목과 작곡자를 확인하세요.',description:'정확한 판본을 확인하기 전에는 리듬·스타일을 단정하지 않습니다. 현재 악보의 박자표와 당김 표기를 우선하세요.',check:['저음 펄스와 당김을 분리해 연습','악보 표지의 제목·작곡자 등록'],links:['general']},
-  "Love Waltz":{"composer":"울리크 노이만 (Ulrik Neumann)","bio":"덴마크의 기타리스트이자 작곡가로, 기타 연주와 노래를 함께 선보였습니다.","description":"노이만의 기타 왈츠입니다. 첫 박의 저음 위에서 선율이 다음 마디로 넘어가는 순간을 들어 보세요."},
-  "Verde Alma":{"composer":"막시모 디에고 푸홀 (Máximo Diego Pujol)","bio":"아르헨티나의 기타리스트이자 작곡가로, 부에노스아이레스의 음악 전통을 클래식 기타 작품에 담았습니다.","description":"기타 모음곡 《Cuatro piezas cristalinas》의 세 번째 곡입니다. 먼저 선율만 연주한 뒤 저음을 더해 프레이즈의 방향을 들어 보세요."},
-  "Melodia Noite":{"composer":"실베스트르 폰세카 (Silvestre Fonseca)","bio":"포르투갈의 기타리스트이자 기타 작품을 쓴 작곡가입니다.","description":"악보의 원제는 《Melodia de uma noite…》, ‘어느 밤의 선율’입니다. 긴 음 아래에서 반주의 화음만 바뀌는 자리를 찾아보세요."},
-  "El Delirio":{"composer":"안토니오 카노 (Antonio Cano)","bio":"19세기 스페인에서 기타를 연주하고 가르치며 독주곡과 교본을 썼습니다.","description":"라장조의 낭만주의 기타 소품입니다. 반복음이 하나의 긴 선율처럼 들리도록 저음과 선율을 따로 연습해 보세요."},
-  "Wind Song":{"composer":"오시오 고타로 (Kotaro Oshio)","bio":"일본의 핑거스타일 기타리스트이자 작곡가로, 한 대의 어쿠스틱 기타로 선율과 반주를 함께 연주합니다.","description":"《風の詩》로도 알려진 기타 독주곡입니다. 반주가 움직이는 동안에도 긴 선율음이 끊어지지 않게 연결해 보세요."},
-  '고향의 봄':{composer:'홍난파 (1897–1941)',bio:'한국의 작곡가·바이올리니스트. 한국 가곡과 동요의 형성에 큰 영향을 주었습니다.',description:'이원수의 시에 홍난파가 곡을 붙인 한국 가곡입니다. 기타 편곡에서는 가사 호흡을 떠올리며 선율을 자연스럽게 이어가세요.',check:['가사 호흡 위치에 프레이즈 표시','프레이즈 끝 음을 짧게 자르지 않기'],links:['general']},
-};
+// Loaded only after the server confirms ownership.
+let DEFAULT_DURATIONS={}, PIECE_PRACTICE_NOTES={}, PIECE_RESEARCH={};
 function formatDuration(sec) {
   if (sec==null || isNaN(sec)) return '';
   sec=Math.max(0,Math.round(sec));
@@ -1962,7 +1794,7 @@ function fillDefaultDurations() {
     if ((d.duration==null) && DEFAULT_DURATIONS[title]!=null) { d.duration=DEFAULT_DURATIONS[title]; changed=true; }
     else if (d.duration===undefined) { d.duration=null; changed=true; }
   });
-  if (changed) { try { localStorage.setItem('guitar_repertory_v4',JSON.stringify({categories,state})); } catch(e){} }
+  return changed;
 }
 function seedPracticeNotes() {
   if (!state?.pieces) return false;
@@ -2064,31 +1896,10 @@ function ensureScoreLibrary() {
   return changed;
 }
 
-function loadAll() {
-  try {
-    const saved=localStorage.getItem('guitar_repertory_v4');
-    if (saved) {
-      const p=JSON.parse(saved); categories=p.categories; state=p.state;
-      fillDefaultDurations();
-      const libraryChanged=ensureScoreLibrary();
-      const concertChanged=ensureConcertPlans();
-      const notesChanged=seedPracticeNotes();
-      if(libraryChanged||concertChanged||notesChanged)saveAll();
-      return;
-    }
-  } catch(e){}
-  categories=JSON.parse(JSON.stringify(INITIAL_CATEGORIES));
-  state={pieces:{},collapsed:{},concertPlans:[],concertArchives:[],scoreLibrary:{categories:[],files:[]}};
-  categories.forEach(c=>c.pieces.forEach(p=>{
-    state.pieces[p.title]={status:'암보',performances:[],memo:PIECE_PRACTICE_NOTES[p.title]||'',lastPlayed:null,duration:null};
-  }));
-  fillDefaultDurations();
-}
-
 function saveAll() {
+  if (!cloudUser) return;
   ensureScoreLibrary();
-  try { localStorage.setItem('guitar_repertory_v4',JSON.stringify({categories,state})); } catch(e){}
-  scheduleCloudSave(); // 로그인 상태에서는 Supabase에 자동 저장 (디바운스)
+  scheduleCloudSave();
 }
 
 function getPieceData(title) {
@@ -2129,9 +1940,8 @@ function practiceDateKey() {
   const d=new Date();
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
-function practiceStorageKey() { return `guitar_practice_checks_${cloudUser?.id||'local'}_${practiceDateKey()}`; }
 function loadPracticeChecks() {
-  try { return JSON.parse(localStorage.getItem(practiceStorageKey())||'{}'); } catch(e) { return {}; }
+  return state.practiceToday?.date===practiceDateKey()?state.practiceToday.checks||{}:{};
 }
 function practiceEscape(value) {
   return String(value??'').replace(/[&<>'"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[ch]));
@@ -2193,9 +2003,7 @@ function dailyPracticePair() {
   const queue=withScore.length>=2?withScore:ranked;
   if(!queue.length)return [];
   const day=practiceDateKey();
-  const key='guitar_pair_'+(cloudUser?.id||'local')+'_'+day;
-  let saved=[];
-  try { saved=JSON.parse(localStorage.getItem(key)||'[]'); } catch {}
+  const saved=state.practiceToday?.date===day?state.practiceToday.pair||[]:[];
   const selected=queue.filter(p=>Array.isArray(saved)&&saved.includes(p.title))
     .sort((a,b)=>saved.indexOf(a.title)-saved.indexOf(b.title)).slice(0,2);
   const offset=Math.floor(Date.parse(day+'T00:00:00Z')/86400000)*2 % queue.length;
@@ -2205,7 +2013,7 @@ function dailyPracticePair() {
     if(selected.length===2)break;
     if(!selected.includes(p)) selected.push(p);
   }
-  try { localStorage.setItem(key,JSON.stringify(selected.map(p=>p.title))); } catch {}
+  state.practiceToday={date:day,checks:loadPracticeChecks(),pair:selected.map(p=>p.title)};
   return selected;
 }
 function techniqueForPiece(piece) {
@@ -2225,8 +2033,7 @@ function safeExternalUrl(value) {
   try { const url=new URL(value); return /^https?:$/.test(url.protocol) ? url.href : ''; } catch(e) { return ''; }
 }
 function researchForPiece(piece) {
-  const researchedTitle=piece?.title==='El Último Tremolo'?'El Último Temblor':piece?.title;
-  const known=PIECE_RESEARCH[researchedTitle];
+  const known=PIECE_RESEARCH[piece?.title];
   if (known) return known;
   const composer=piece?.meta?.composer?.trim();
   return {
@@ -2282,7 +2089,8 @@ function renderPracticePlan() {
 }
 function togglePracticeStep(id) {
   const checks=loadPracticeChecks(); checks[id]=!checks[id];
-  localStorage.setItem(practiceStorageKey(),JSON.stringify(checks));
+  state.practiceToday={...state.practiceToday,date:practiceDateKey(),checks};
+  saveAll();
   renderPracticePlan();
   const total=document.querySelectorAll('.practice-step').length;
   const done=document.querySelectorAll('.practice-step.done').length;
@@ -2758,9 +2566,6 @@ function renderCategories() {
         <button class="record-btn" title="오늘 연주">▶</button>
         <button class="piece-del-btn" title="삭제">✕</button>`;
 
-      /* 곡명에 어퍼스트로피(') 등이 포함되어도 안전하도록 inline onclick 문자열 대신
-         addEventListener + 클로저로 title을 직접 전달 (기존에는 onclick="...('${practiceEscape(p.title)}')" 형태라
-         Testament d'Amelia 처럼 작은따옴표가 들어간 제목에서 속성이 깨져 버튼이 눌리지 않았음) */
       item.querySelector('.status-badge').addEventListener('click', e => cycleStatus(e, p.title));
       item.querySelector('.record-btn').addEventListener('click', e => quickPlay(e, p.title));
       item.querySelector('.piece-del-btn').addEventListener('click', e => confirmDeletePieceInline(e, p.title, cat.id));
@@ -3008,25 +2813,54 @@ function formatScoreFileSize(bytes) {
   return size<1024*1024?`${Math.max(1,Math.round(size/1024))}KB`:`${(size/(1024*1024)).toFixed(1)}MB`;
 }
 
-function stableScoreLibraryLink(file) {
-  const url=new URL(location.origin+location.pathname);
-  url.searchParams.set('scorePath',file.path);
-  return url.href;
+let khcgGrants=new Map(), khcgMembers=[];
+function khcgMemberPanel() {
+  const rows=khcgMembers.map((member,index)=>
+    `<div class="khcg-member"><span>${practiceEscape(member.email)} · ${member.verified?'이메일 확인됨':'이메일 미확인'}<br>
+      <small>회원 코드 ${practiceEscape(member.member_uid)}</small></span>
+      <button type="button" class="btn-ghost" data-approval="${index}">${member.approved?'승인 취소':'승인'}</button></div>`
+  ).join('');
+  return `<details class="khcg-members"><summary>KHCG 회원 승인 관리 · 대기 ${khcgMembers.filter(m=>!m.approved).length}명</summary>
+    <p>공유 링크를 열어 신청한 단원의 회원 코드를 직접 확인한 뒤 승인하세요. 승인된 단원은 KHCG에 공유한 곡만 볼 수 있습니다.</p>
+    ${rows||'<p>신청한 회원이 없습니다.</p>'}<button class="btn-ghost" type="button" data-share-refresh>신청 내역 새로고침</button></details>`;
 }
-
-function selectScoreForKhcg(file) {
-  const category=state.scoreLibrary?.categories?.find(item=>item.id===file.categoryId);
-  if(!category?.khcgPublic) { showToast('먼저 해당 카테고리를 KHCG 공개 허용으로 설정해주세요'); return; }
-  const message={type:'c-repo-score-selected',title:file.title||file.fileName||'악보',fileName:file.fileName||'',
-    mimeType:file.mimeType||'',scoreLink:stableScoreLibraryLink(file)};
-  if(window.opener&&!window.opener.closed) {
-    window.opener.postMessage(message,location.origin);
-    showToast('khcg 악보함으로 보냈습니다');
-    setTimeout(()=>window.close(),250);
-  } else {
-    navigator.clipboard?.writeText(message.scoreLink);
-    showToast('악보 링크를 복사했습니다');
-  }
+async function changeKhcgApproval(member) {
+  const next=!member.approved;
+  if (!confirm(member.email+'\n회원 코드 '+member.member_uid+'\n'+(next?'이 회원에게 KHCG 공유 악보 열람을 허용할까요?':'이 회원의 열람 권한을 취소할까요?'))) return;
+  try {
+    await CRepoSupabase.approveKhcg(member.member_uid,next);
+    await refreshScoreLibraryShareStatus(true);
+    document.querySelector('.khcg-members').open=true;
+  } catch { showToast('회원 권한을 변경하지 못했습니다'); }
+}
+async function selectScoreForKhcg(file) {
+  if(!cloudUser || !file || scoreShareCreationInProgress.has(file.id)) return;
+  let grant=khcgGrants.get(file.path);
+  if(!grant&&!confirm('「'+(file.title||file.fileName)+'」 한 곡을 승인된 KHCG 회원에게 공유할까요?'))return;
+  scoreShareCreationInProgress.add(file.id);
+  try {
+    if (!grant) {
+      grant=await CRepoSupabase.shareWithKhcg(file.path);
+      khcgGrants.set(file.path,grant);
+      renderScoreLibrary();
+    }
+    const url=new URL('khcg.html',location.href);
+    url.searchParams.set('share',grant.id);
+    if(khcgScorePickerMode&&window.opener&&!window.opener.closed) {
+      window.opener.postMessage({type:'c-repo-score-selected',title:file.title||file.fileName||'악보',
+        fileName:file.fileName||'',mimeType:file.mimeType||'',scoreLink:url.href},location.origin);
+    } else showScoreShareLinkModal(url.href,true);
+  } catch { showToast('KHCG 공유를 처리하지 못했습니다. 공유 상태를 새로고침해주세요'); }
+  finally { scoreShareCreationInProgress.delete(file.id); }
+}
+async function stopKhcgSharing(file) {
+  if(!file||!confirm('「'+(file.title||file.fileName)+'」의 KHCG 공유를 중단할까요?'))return;
+  try {
+    await CRepoSupabase.revokeKhcg(file.path);
+    khcgGrants.delete(file.path);
+    renderScoreLibrary();
+    showToast('KHCG 공유를 중단했습니다');
+  } catch { showToast('KHCG 공유를 중단하지 못했습니다'); }
 }
 
 async function openRequestedScore() {
@@ -3060,18 +2894,13 @@ async function refreshScoreLibraryShareStatus(force=false) {
     scoreLibraryShareStatusKey=key;
     return;
   }
-  if(!paths.length) {
-    scoreLibraryActiveShares=new Map();
-    scoreLibraryShareError='';
-    scoreLibraryShareLoadingKey='';
-    scoreLibraryShareStatusKey=key;
-    return;
-  }
   if(!force&&(scoreLibraryShareStatusKey===key||scoreLibraryShareLoadingKey===key))return;
   scoreLibraryShareLoadingKey=key;
   try {
-    const shares=await CRepoSupabase.listActiveScoreShares(paths);
+    const [shares,access]=await Promise.all([CRepoSupabase.listActiveScoreShares(paths),CRepoSupabase.khcgAccess()]);
     if(currentScoreShareStatusKey()!==key)return;
+    khcgGrants=new Map(access.scores.map(row=>[row.score_path,row]));
+    khcgMembers=access.members;
     scoreLibraryActiveShares=new Map(shares.map(share=>[share.score_path,share]));
     scoreLibraryShareError='';
     scoreLibraryShareStatusKey=key;
@@ -3084,8 +2913,10 @@ async function refreshScoreLibraryShareStatus(force=false) {
   }
   renderScoreLibrary();
 }
-
-function showScoreShareLinkModal(url) {
+function showScoreShareLinkModal(url,khcg=false) {
+  const modal=document.getElementById('scoreShareLinkModal');
+  modal.querySelector('.modal-title').textContent=khcg?'KHCG 회원용 악보 링크':'비공개 악보 링크';
+  modal.querySelector('.score-share-copy-note').textContent=khcg?'KHCG에 로그인하고 회원 승인을 받은 단원만 이 곡을 볼 수 있습니다.':'링크를 받은 누구나 로그인 없이 이 곡을 볼 수 있습니다. 재전달에 유의하세요. 자료실에서 링크를 폐기할 수 있습니다.';
   const input=document.getElementById('scoreShareLinkValue');
   input.value=url;
   document.getElementById('scoreShareLinkModal').classList.add('open');
@@ -3093,6 +2924,7 @@ function showScoreShareLinkModal(url) {
 }
 
 function closeScoreShareLinkModal() {
+  document.getElementById('scoreShareLinkValue').value='';
   document.getElementById('scoreShareLinkModal')?.classList.remove('open');
 }
 
@@ -3154,26 +2986,20 @@ function revokePrivateScoreLink(fileId) {
 
 function renderScoreLibrary() {
   const container=document.getElementById('scoreLibraryContainer');
-  if(!container)return;
+  if(!container||!cloudUser)return;
   ensureScoreLibrary();
-  if(khcgScorePickerMode) {
-    container.innerHTML='<div class="score-library-empty"><h2>악보 공개 공유가 꺼져 있습니다</h2><p>자료실 악보는 계정 소유자만 볼 수 있습니다.</p></div>';
-    return;
-  }
   const library=state.scoreLibrary, categories=library.categories, files=library.files;
-  const displayedCategories=khcgScorePickerMode?categories.filter(category=>category.khcgPublic):categories;
-  const displayedCategoryIds=new Set(displayedCategories.map(category=>category.id));
-  const displayedFiles=files.filter(file=>!khcgScorePickerMode||displayedCategoryIds.has(file.categoryId));
+  const displayedCategories=categories, displayedFiles=files;
   if(scoreLibrarySelectedCategoryId!=='all'&&!displayedCategories.some(category=>category.id===scoreLibrarySelectedCategoryId))
     scoreLibrarySelectedCategoryId='all';
   const selected=displayedCategories.find(category=>category.id===scoreLibrarySelectedCategoryId)||null;
   const counts=new Map(displayedCategories.map(category=>[category.id,displayedFiles.filter(file=>file.categoryId===category.id).length]));
-  const categoryButtons=[`<button class="score-library-category${scoreLibrarySelectedCategoryId==='all'?' active':''}" type="button" data-library-category="all">${khcgScorePickerMode?'공개 자료':'전체 자료'} <span>${displayedFiles.length}</span></button>`,
-    ...displayedCategories.map(category=>`<button class="score-library-category${selected?.id===category.id?' active':''}" type="button" data-library-category="${practiceEscape(category.id)}">${practiceEscape(category.name)}${khcgScorePickerMode?'':' · '+(category.khcgPublic?'🌐':'🔒')} <span>${counts.get(category.id)||0}</span></button>`)].join('');
+  const categoryButtons=[`<button class="score-library-category${scoreLibrarySelectedCategoryId==='all'?' active':''}" type="button" data-library-category="all">전체 자료 <span>${displayedFiles.length}</span></button>`,
+    ...displayedCategories.map(category=>`<button class="score-library-category${selected?.id===category.id?' active':''}" type="button" data-library-category="${practiceEscape(category.id)}">${practiceEscape(category.name)} <span>${counts.get(category.id)||0}</span></button>`)].join('');
   const visibleFiles=displayedFiles.filter(file=>scoreLibrarySelectedCategoryId==='all'||file.categoryId===scoreLibrarySelectedCategoryId)
     .sort((a,b)=>String(b.uploadedAt||'').localeCompare(String(a.uploadedAt||'')));
   const shareStatusKey=currentScoreShareStatusKey();
-  const shareStatusReady=scoreLibraryShareStatusKey===shareStatusKey;
+  const shareStatusReady=!scoreLibraryShareError&&scoreLibraryShareStatusKey===shareStatusKey;
   const shareStatusPending=scoreLibraryShareLoadingKey===shareStatusKey;
   const fileRows=visibleFiles.map(file=>{
     const category=categories.find(item=>item.id===file.categoryId);
@@ -3196,7 +3022,8 @@ function renderScoreLibrary() {
       <div class="score-library-item-actions">
         <button class="score-file-open" type="button" data-library-open="${practiceEscape(file.id)}">📖 열기</button>
         ${shareActions}
-        ${khcgScorePickerMode?`<button class="btn-primary" type="button" data-library-pick="${practiceEscape(file.id)}">악보함에 선택</button>`:''}
+        ${shareStatusReady?`<button type="button" class="score-share-button" data-library-pick="${practiceEscape(file.id)}">${khcgGrants.has(file.path)?(khcgScorePickerMode?'악보함에 선택':'KHCG 링크 보기'):'KHCG에 이 곡 공유'}</button>`:''}
+        ${!khcgScorePickerMode&&khcgGrants.has(file.path)?`<button type="button" class="score-share-button score-share-revoke" data-khcg-stop="${practiceEscape(file.id)}">KHCG 공유 중단</button>`:''}
         ${!khcgScorePickerMode&&categoryOptions?`<select class="form-select" aria-label="${practiceEscape(file.title||file.fileName||'악보')} 카테고리 이동" data-library-move="${practiceEscape(file.id)}"><option value="" selected disabled>카테고리 이동</option>${categoryOptions}</select>`:''}
         ${khcgScorePickerMode?'':`<button class="score-file-delete" type="button" data-library-delete="${practiceEscape(file.id)}">삭제</button>`}
       </div>
@@ -3213,8 +3040,9 @@ function renderScoreLibrary() {
       <span class="score-file-meta" id="scoreLibraryUploadStatus">PDF·이미지 파일을 한 번에 여러 개 선택할 수 있습니다. (파일당 최대 20MB)</span>
     </div>
     <div class="score-library-list">${fileRows||'<div class="score-library-empty">이 카테고리에 악보가 없습니다.</div>'}</div>`:
-    `<div class="score-library-empty">${khcgScorePickerMode?(displayedCategories.length?'왼쪽에서 KHCG 공개 카테고리를 선택하세요.':(categories.length?'KHCG에 공개 허용된 카테고리가 없습니다. c-repo 자료실에서 공개 허용을 켜주세요.':'먼저 자료실 카테고리를 만든 뒤 악보 파일을 올려주세요.')):(categories.length?'왼쪽에서 카테고리를 선택하세요.':'먼저 자료실 카테고리를 만든 뒤 악보 파일을 올려주세요.')}</div>`;
-  container.innerHTML=`<div class="score-library-topline"><div><h2>${khcgScorePickerMode?'khcg 악보함에 가져올 악보 선택':'악보 자료실'}</h2><p>${khcgScorePickerMode?'공개 허용된 카테고리에서 악보를 고르고 ‘악보함에 선택’을 누르세요.':'카테고리별로 악보 파일을 모아두고, 태블릿에서 바로 열어 연주할 수 있습니다.'}</p></div>${khcgScorePickerMode?'':'<button class="btn-primary" type="button" data-library-action="new-category">＋ 카테고리 만들기</button>'}</div>
+    `<div class="score-library-list">${fileRows||'<div class="score-library-empty">악보를 추가하려면 카테고리를 선택하세요.</div>'}</div>`;
+  container.innerHTML=`<div class="score-library-topline"><div><h2>${khcgScorePickerMode?'KHCG 악보함에 보낼 곡 선택':'악보 자료실'}</h2><p>모든 악보는 기본 비공개입니다. 일반 링크와 KHCG 회원 공유는 곡별로 따로 관리합니다.</p></div>${khcgScorePickerMode?'':'<button class="btn-primary" type="button" data-library-action="new-category">＋ 카테고리 만들기</button>'}</div>
+    ${scoreLibraryShareError?'<button class="btn-ghost" data-share-refresh>공유 상태 다시 확인</button>':shareStatusReady&&!khcgScorePickerMode?khcgMemberPanel():''}
     <div class="score-library-layout"><nav class="score-library-categories" aria-label="악보 카테고리">${categoryButtons}</nav><section class="score-library-panel">${mainContent}</section></div>`;
   container.querySelectorAll('[data-library-category]').forEach(button=>button.addEventListener('click',()=>{
     scoreLibrarySelectedCategoryId=button.dataset.libraryCategory; renderScoreLibrary();
@@ -3234,7 +3062,9 @@ function renderScoreLibrary() {
   }));
   container.querySelectorAll('[data-share-create]').forEach(button=>button.addEventListener('click',()=>createPrivateScoreLink(button.dataset.shareCreate)));
   container.querySelectorAll('[data-share-revoke]').forEach(button=>button.addEventListener('click',()=>revokePrivateScoreLink(button.dataset.shareRevoke)));
-  container.querySelector('[data-share-refresh]')?.addEventListener('click',()=>refreshScoreLibraryShareStatus(true));
+  container.querySelectorAll('[data-share-refresh]').forEach(button=>button.addEventListener('click',()=>refreshScoreLibraryShareStatus(true)));
+  container.querySelectorAll('[data-khcg-stop]').forEach(button=>button.addEventListener('click',()=>stopKhcgSharing(library.files.find(f=>f.id===button.dataset.khcgStop))));
+  container.querySelectorAll('[data-approval]').forEach(button=>button.addEventListener('click',()=>changeKhcgApproval(khcgMembers[Number(button.dataset.approval)])));
   container.querySelectorAll('[data-library-delete]').forEach(button=>button.addEventListener('click',()=>deleteScoreLibraryFile(button.dataset.libraryDelete)));
   container.querySelectorAll('[data-library-move]').forEach(select=>select.addEventListener('change',()=>moveScoreLibraryFile(select.dataset.libraryMove,select.value)));
   void refreshScoreLibraryShareStatus();
@@ -3268,14 +3098,6 @@ function saveScoreLibraryCategory() {
     state.scoreLibrary.categories.push(category); scoreLibrarySelectedCategoryId=category.id;
   }
   saveAll(); closeScoreLibraryCategoryModal(); renderScoreLibrary(); showToast('카테고리를 저장했습니다');
-}
-
-function toggleScoreLibraryKhcgPublic(categoryId) {
-  const category=state.scoreLibrary.categories.find(item=>item.id===categoryId);
-  if(!category)return;
-  category.khcgPublic=!category.khcgPublic;
-  saveAll(); renderScoreLibrary();
-  showToast(category.khcgPublic?'KHCG 악보 선택창에 이 카테고리를 공개했습니다':'KHCG 악보 선택창에서 이 카테고리를 숨겼습니다');
 }
 
 function deleteScoreLibraryCategory(categoryId) {
@@ -3336,16 +3158,12 @@ function deleteScoreLibraryFile(fileId) {
   openConfirm(`<strong>${practiceEscape(file.title||file.fileName)}</strong> 악보를 자료실에서 삭제할까요?`,async()=>{
     try {
       const keepShared=scorePathIsReferenced(file.path,null,fileId);
-      if(!keepShared) {
-        const activeShare=scoreLibraryActiveShares.get(file.path)
-          ||(await CRepoSupabase.listActiveScoreShares([file.path]))[0];
-        if(activeShare) {
-          await CRepoSupabase.revokeScoreShare(activeShare.id);
-          scoreLibraryActiveShares.delete(file.path);
-          scoreLibraryShareStatusKey=currentScoreShareStatusKey();
-        }
-        await CRepoSupabase.deleteScore(file.path);
-      }
+      await CRepoSupabase.revokeKhcg(file.path);
+      khcgGrants.delete(file.path);
+      const activeShare=(await CRepoSupabase.listActiveScoreShares([file.path]))[0];
+      if(activeShare) await CRepoSupabase.revokeScoreShare(activeShare.id);
+      scoreLibraryActiveShares.delete(file.path);
+      if(!keepShared) await CRepoSupabase.deleteScore(file.path);
       state.scoreLibrary.files=state.scoreLibrary.files.filter(item=>item.id!==fileId);
       saveAll(); renderScoreLibrary();
       showToast(keepShared?'자료실에서 제거했고 다른 곡에서 사용하는 악보 파일은 유지했습니다':'자료실 악보를 삭제했습니다');
@@ -4314,11 +4132,10 @@ document.addEventListener('keydown',e=>{
 });
 
 let cloudSaveTimer = null;
-let cloudSyncing = false;
+let lastSync=null;
 let cloudApplyingRemote = false;
 let cloudUser = null;
-let cloudLoadedUserId = null;
-let cloudPasswordRecoveryMode = false;
+let cloudPasswordRecoveryMode=/(?:#|&)type=recovery(?:&|$)/.test(location.hash);
 
 function validPracticePayload(payload) {
   return !!(payload && Array.isArray(payload.categories) && payload.state &&
@@ -4363,14 +4180,13 @@ function updateCloudModal() {
   document.getElementById('cloudPasswordResetBtn').style.display = !signedIn&&!recovery ? 'inline-block' : 'none';
   document.getElementById('cloudSignInBtn').textContent = recovery ? '새 비밀번호 저장' : '로그인';
   document.getElementById('cloudUserEmail').textContent = cloudUser?.email || '-';
-  const lastSync = localStorage.getItem('guitar_supabase_last_sync');
   document.getElementById('cloudLastSync').textContent = lastSync ? new Date(lastSync).toLocaleString('ko-KR') : '-';
 }
 
 function openCloudModal() {
   updateCloudModal();
   if (!CRepoSupabase?.configured()) {
-    cloudStatus('Supabase 프로젝트 연결 설정이 필요합니다. 현재 데이터는 이 기기에 안전하게 유지됩니다.', 'error');
+    cloudStatus('계정 연결 설정이 필요합니다.', 'error');
   } else if (cloudUser) {
     cloudStatus('이 계정의 데이터와 자동 동기화 중입니다.', 'success');
   } else {
@@ -4380,6 +4196,7 @@ function openCloudModal() {
 }
 
 function closeCloudModal() {
+  if (!cloudUser) return;
   document.getElementById('cloudModal').classList.remove('open');
 }
 
@@ -4414,8 +4231,7 @@ async function submitCloudAuth() {
       document.getElementById('cloudPassword').value='';
       document.getElementById('cloudPasswordConfirm').value='';
       updateCloudModal();
-      cloudStatus('비밀번호를 설정했습니다. 이제 이메일과 비밀번호로 로그인할 수 있습니다.', 'success');
-      showToast('비밀번호를 설정했습니다');
+      await handleCloudAuthChange({event:'SIGNED_IN',user:CRepoSupabase.user()});
     } catch(error) {
       cloudStatus('비밀번호 저장 실패: '+cloudAuthErrorMessage(error,'설정을 확인해주세요.'), 'error');
     } finally { button.disabled=false; }
@@ -4431,8 +4247,7 @@ async function submitCloudAuth() {
   button.textContent = '로그인 중…';
   try {
     await CRepoSupabase.signInWithPassword(email,password);
-    cloudStatus('로그인되었습니다. 계정 데이터를 불러오는 중입니다.', 'success');
-    showToast('로그인되었습니다');
+    document.getElementById('cloudPassword').value='';
   } catch (error) {
     cloudStatus('로그인 실패: ' + cloudAuthErrorMessage(error,'이메일 또는 비밀번호를 확인해주세요.'), 'error');
   } finally {
@@ -4454,129 +4269,157 @@ async function requestPasswordReset() {
   } finally { button.disabled=false; button.textContent='비밀번호 설정/재설정'; }
 }
 
-async function signOutCloud() {
+let authGeneration=0, saveInFlight=null, unsaved=false;
+function clearOldStudioCache(includeReader=false) {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (/^(guitar_repertory_v4$|guitar_practice_checks_|guitar_pair_|guitar_supabase_last_sync$)/.test(key)
+          || (includeReader && /^(reader-v1:|score-routes-v1:)/.test(key))) localStorage.removeItem(key);
+    }
+  } catch {}
+}
+function lockStudio() {
+  document.documentElement.classList.add('studio-locked');
   clearTimeout(cloudSaveTimer);
+  cloudUser=null;
+  clearOldStudioCache(true);
+  document.getElementById('cloudAuthForm').reset();
+  updateCloudModal();
+  if (state) {
+    document.querySelector('.app').replaceChildren();
+    document.getElementById('scoreShareLinkValue').value='';
+    location.reload();
+  }
+}
+async function signOutCloud() {
+  if (!await flushChanges() && !confirm('저장하지 못한 변경사항이 사라집니다. 로그아웃할까요?')) return;
   try {
     await CRepoSupabase.signOut();
-    cloudUser = null;
-    cloudLoadedUserId = null;
-    updateCloudModal();
-    setSyncStatus('idle', '로그아웃됨 · 이 기기의 로컬 데이터는 유지됩니다');
-    showToast('로그아웃되었습니다');
-  } catch (error) {
-    cloudStatus('로그아웃 실패: ' + (error?.message || '잠시 후 다시 시도해주세요.'), 'error');
+    if (cloudUser) lockStudio();
+  } catch {
+    cloudStatus('로그아웃하지 못했습니다. 연결을 확인하고 다시 시도해주세요.', 'error');
   }
 }
 
 function applyCloudPayload(payload) {
-  if (!validPracticePayload(payload)) throw new Error('저장된 데이터 형식이 올바르지 않습니다.');
-  cloudApplyingRemote = true;
-  let scorePrivacyUpdated=false;
+  if (!validPracticePayload(payload)) throw new Error('연습 기록을 불러오지 못했습니다.');
+  cloudApplyingRemote=true;
   try {
-    categories = payload.categories;
-    state = payload.state;
-    scorePrivacyUpdated=ensureScoreLibrary();
+    categories=payload.categories;
+    state=payload.state;
+    ensureScoreLibrary();
     fillDefaultDurations();
     ensureConcertPlans();
     seedPracticeNotes();
-    localStorage.setItem('guitar_repertory_v4', JSON.stringify({ categories, state }));
     render();
-  } finally {
-    cloudApplyingRemote = false;
-  }
-  return scorePrivacyUpdated;
-}
-
-async function syncCloudAccount() {
-  if (!cloudUser || cloudSyncing) return;
-  cloudSyncing = true;
-  setSyncStatus('syncing', 'Supabase에서 데이터를 확인하는 중...');
-  try {
-    const remote = await CRepoSupabase.load();
-    if (remote?.payload) {
-      const scorePrivacyUpdated=applyCloudPayload(remote.payload);
-      if(scorePrivacyUpdated) await CRepoSupabase.save({ categories, state });
-    } else {
-      await CRepoSupabase.save({ categories, state });
-    }
-    const timestamp = remote?.updated_at || new Date().toISOString();
-    localStorage.setItem('guitar_supabase_last_sync', timestamp);
-    setSyncStatus('synced', '✓ 계정과 동기화됨 · ' + new Date(timestamp).toLocaleTimeString('ko-KR'));
-    updateCloudModal();
-  } catch (error) {
-    setSyncStatus('error', '동기화 실패 · 로컬 데이터는 유지됩니다');
-    cloudStatus('동기화 실패: ' + (error?.message || '데이터베이스 설정을 확인해주세요.'), 'error');
-  } finally {
-    cloudSyncing = false;
-  }
+  } finally { cloudApplyingRemote=false; }
 }
 
 async function refreshFromCloud() {
-  if (!cloudUser || cloudSyncing) return;
-  cloudLoadedUserId = null;
-  await syncCloudAccount();
-  showToast('계정 데이터를 불러왔습니다');
+  if (!cloudUser) return;
+  if (await flushChanges()) location.reload();
+  else cloudStatus('저장하지 못한 변경사항이 있습니다. 연결을 확인해주세요.','error');
 }
-
 function scheduleCloudSave() {
   if (!cloudUser || cloudApplyingRemote) return;
+  unsaved=true;
   clearTimeout(cloudSaveTimer);
-  setSyncStatus('syncing', '변경사항 저장 대기 중...');
-  cloudSaveTimer = setTimeout(saveToCloud, 1200);
+  setSyncStatus('syncing','변경사항 저장 대기 중…');
+  cloudSaveTimer=setTimeout(flushChanges,500);
+}
+async function flushChanges() {
+  clearTimeout(cloudSaveTimer);
+  if (saveInFlight) return saveInFlight;
+  if (!unsaved) return true;
+  saveInFlight=(async()=>{
+    try {
+      while (unsaved) {
+        if (!cloudUser || cloudUser.id!==CRepoSupabase.user()?.id) return false;
+        unsaved=false;
+        const saved=await CRepoSupabase.save({categories,state});
+        if (!saved) throw new Error();
+        if (!cloudUser) return false;
+        lastSync=saved.updated_at;
+        setSyncStatus('synced','✓ 저장됨');
+        updateCloudModal();
+      }
+      return true;
+    } catch {
+      unsaved=true;
+      setSyncStatus('error','저장 실패 · 연결 후 다시 시도하세요');
+      return false;
+    }
+  })();
+  try { return await saveInFlight; } finally { saveInFlight=null; }
 }
 
-async function saveToCloud() {
-  if (!cloudUser || cloudSyncing || cloudApplyingRemote) return;
-  cloudSyncing = true;
-  setSyncStatus('syncing', 'Supabase에 저장 중...');
-  try {
-    const result = await CRepoSupabase.save({ categories, state });
-    const timestamp = result?.updated_at || new Date().toISOString();
-    localStorage.setItem('guitar_supabase_last_sync', timestamp);
-    setSyncStatus('synced', '✓ 마지막 동기화: ' + new Date(timestamp).toLocaleTimeString('ko-KR'));
-    updateCloudModal();
-  } catch (error) {
-    setSyncStatus('error', '저장 실패 · 변경사항은 이 기기에 보관됨');
-  } finally {
-    cloudSyncing = false;
-  }
-}
-
-async function handleCloudAuthChange({ event, user }) {
-  cloudUser = user || null;
-  if(event==='PASSWORD_RECOVERY') {
-    cloudPasswordRecoveryMode=true;
-    document.getElementById('cloudModal').classList.add('open');
-    cloudStatus('새 비밀번호를 입력해주세요.', 'success');
-  }
-  updateCloudModal();
-  if (!cloudUser) {
-    cloudLoadedUserId = null;
-    setSyncStatus('idle', CRepoSupabase.configured() ? '☁ 로그인하면 여러 기기에서 자동 동기화됩니다' : 'Supabase 프로젝트 설정 필요 · 현재는 로컬 저장');
-    renderScoreLibrary();
-    if(requestedScorePath)await openRequestedScore();
+async function handleCloudAuthChange({event,user}) {
+  if (event==='PASSWORD_RECOVERY') cloudPasswordRecoveryMode=true;
+  if (cloudUser && cloudUser.id===user?.id && !cloudPasswordRecoveryMode) return;
+  const generation=++authGeneration;
+  if (cloudUser) { lockStudio(); return; }
+  if (!user) {
+    cloudPasswordRecoveryMode=false;
+    lockStudio();
+    cloudStatus(event==='UNCONFIGURED'?'계정 연결 설정을 확인해주세요.':'이메일과 비밀번호로 로그인하세요.');
     return;
   }
-  if (cloudLoadedUserId === cloudUser.id && event !== 'USER_UPDATED') return;
-  cloudLoadedUserId = cloudUser.id;
-  await syncCloudAccount();
-  renderScoreLibrary();
-  await openRequestedScore();
+  updateCloudModal();
+  if (cloudPasswordRecoveryMode) {
+    cloudStatus('새 비밀번호를 입력해주세요.');
+    return;
+  }
+  cloudStatus('연습실 접근 권한을 확인하고 있습니다…');
+  // Wait for the Supabase auth callback to release its session lock.
+  await new Promise(resolve=>setTimeout(resolve,0));
+  const current=()=>generation===authGeneration && user.id===CRepoSupabase.user()?.id;
+  if (!current()) return;
+  try {
+    const resources=await CRepoSupabase.studioResources(user.id);
+    if (!current()) return;
+    if (!resources) {
+      await CRepoSupabase.signOut();
+      cloudStatus('이 계정에는 연습실 접근 권한이 없습니다.','error');
+      return;
+    }
+    const remote=await CRepoSupabase.load();
+    if (!current()) return;
+    if (!validPracticePayload(remote?.payload)) throw new Error();
+    DEFAULT_DURATIONS=resources.durations||{};
+    PIECE_PRACTICE_NOTES=resources.notes||{};
+    PIECE_RESEARCH=resources.research||{};
+    cloudUser=user;
+    applyCloudPayload(remote.payload);
+    restoreTunerReference();
+    if (khcgScorePickerMode) switchTab('scores');
+    lastSync=remote.updated_at;
+    updateCloudModal();
+    closeCloudModal();
+    document.documentElement.classList.remove('studio-locked');
+    cloudStatus('본인 계정에 연결되었습니다.','success');
+    setSyncStatus('synced','✓ 본인 계정에 연결됨');
+  } catch {
+    if (generation!==authGeneration) return;
+    cloudUser=null;
+    updateCloudModal();
+    cloudStatus('계정 또는 연습 기록을 확인하지 못했습니다. 연결을 확인하고 새로고침해주세요.','error');
+    return;
+  }
+  if (requestedScorePath) await openRequestedScore();
 }
 
 async function initializeSupabaseSync() {
-  try {
-    await CRepoSupabase.init(handleCloudAuthChange);
-  } catch (error) {
-    setSyncStatus('error', 'Supabase 초기화 실패 · 현재는 로컬 저장');
-  }
+  clearOldStudioCache();
+  try { await CRepoSupabase.init(handleCloudAuthChange); }
+  catch { cloudStatus('계정에 연결하지 못했습니다. 새로고침해주세요.','error'); }
 }
-
-/* ══════════════ INIT ══════════════ */
-loadAll();
-restoreTunerReference();
-render();
-if(khcgScorePickerMode)switchTab('scores');
+window.addEventListener('pagehide',()=>document.documentElement.classList.add('studio-locked'));
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
+window.addEventListener('online',flushChanges);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)void flushChanges();});
+window.addEventListener('beforeunload',e=>{
+  if (cloudUser && (unsaved||saveInFlight)) { e.preventDefault(); e.returnValue=''; }
+});
 initializeSupabaseSync();
 </script>
 </body>

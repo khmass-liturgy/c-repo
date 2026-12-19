@@ -32,6 +32,7 @@ window.ScoreReader = (() => {
     const active = () => session===current && owner===account?.user()?.id;
     const status = text => { if (active()) syncStatus.textContent=text; };
     function persist() {
+      if (owner !== account?.user()?.id) return false;
       try { localStorage.setItem(key,JSON.stringify({values,pending})); return true; }
       catch { return false; }
     }

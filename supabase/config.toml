@@ -370,6 +370,13 @@ authorization_url_path = "/oauth/consent"
 # Allow dynamic client registration
 allow_dynamic_registration = false
 
+# Each endpoint verifies its own credential (single-score link or Firebase ID).
+[functions.khcg-score]
+verify_jwt = false
+
+[functions.shared-score]
+verify_jwt = false
+
 [edge_runtime]
 enabled = true
 # Supported request policies: `oneshot`, `per_worker`.
