@@ -116,8 +116,8 @@
     const table = api.from('score_preferences');
     const query = changes
       ? table.upsert({ ...changes, owner_id:owner, piece_key:pieceKey }, { onConflict:'owner_id,piece_key' })
-          .select('speed,navigation').single()
-      : table.select('speed,navigation').eq('owner_id',owner).eq('piece_key',pieceKey).maybeSingle();
+          .select('speed,bpm,beats_per_page,navigation').single()
+      : table.select('speed,bpm,beats_per_page,navigation').eq('owner_id',owner).eq('piece_key',pieceKey).maybeSingle();
     const {data,error} = await query;
     if (error) throw error;
     if (currentUser?.id !== owner) throw new Error('계정이 변경되었습니다.');

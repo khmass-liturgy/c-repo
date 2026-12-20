@@ -346,7 +346,15 @@ h1 em { font-style:italic; color:var(--gold); }
 .score-page canvas { display:block; width:100%; height:100%; }
 .score-scroll-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px 12px; padding:5px 10px; background:#252525; }
 .score-scroll-bar .score-viewer-button { font-size:14px; padding:6px 9px; }
-.score-scroll-bar output { min-width:5ch; font-variant-numeric:tabular-nums; }
+.score-tempo { display:flex; align-items:center; background:#181818; border:1px solid #64573f; border-radius:8px; }
+.score-tempo button { min-height:42px; min-width:38px; padding:0 6px; background:transparent; border:0; color:#f0ce93; font:inherit; cursor:pointer; touch-action:manipulation; }
+.score-tempo button:disabled { opacity:.5; }
+.score-tempo button:not(:disabled):active,.score-tempo [aria-expanded="true"] { background:#473b29; }
+.score-tempo #scoreTempoToggle { font-variant-numeric:tabular-nums; font-weight:700; border-inline:1px solid #55482f; }
+.score-tempo-panel { padding:10px; background:#1d1d1d; text-align:center; font-size:14px; max-height:40dvh; overflow:auto; }
+.score-tempo-panel form { display:flex; align-items:center; flex-wrap:wrap; gap:8px; justify-content:center; }
+.score-tempo-panel input { background:#111; color:#fff; font:inherit; font-size:16px; padding:6px; border:1px solid #786847; border-radius:5px; width:76px; }
+.score-tempo-panel p { margin:6px 0 0; font-size:13px; color:#dfd5bd; line-height:1.5; }
 .score-viewer-stage .score-message { padding:16px; text-align:center; line-height:1.6; }
 .score-message a { color:#f0ce93; }
 body.score-viewer-open { overflow:hidden; }
@@ -1707,12 +1715,25 @@ html.studio-locked #cloudModal .modal-title { color:var(--gold); font-size:25px;
   </div>
   <div class="score-scroll-bar">
     <button class="score-viewer-button" type="button" id="scoreScrollToggle" aria-pressed="false" disabled>▶ 자동 스크롤</button>
-    <output for="scoreScrollSpeed" id="scoreScrollRate">12 px/초</output>
+    <div class="score-tempo" role="group" aria-label="메트로놈 속도">
+      <button type="button" id="scoreTempoDown" aria-label="1 BPM 느리게" disabled>−</button>
+      <button type="button" id="scoreTempoToggle" aria-expanded="false" aria-controls="scoreTempoPanel" title="BPM과 한 쪽당 박 수 설정" disabled>♩ <span id="scoreScrollRate">60 BPM</span> ▾</button>
+      <button type="button" id="scoreTempoUp" aria-label="1 BPM 빠르게" disabled>＋</button>
+    </div>
     <button class="score-viewer-button" type="button" id="scoreRepeatToggle" aria-controls="scoreRepeatPanel" aria-expanded="false" disabled>반복 기호</button>
+  </div>
+  <div class="score-tempo-panel" id="scoreTempoPanel" hidden>
+    <form id="scoreTempoForm">
+      <label>메트로놈 <input id="scoreBpmInput" type="number" inputmode="numeric" min="30" max="240" required> BPM</label>
+      <label>한 쪽당 <input id="scorePageBeats" type="number" inputmode="numeric" min="1" max="2000" placeholder="기본"> 박</label>
+      <button class="score-viewer-button" type="submit">적용</button>
+      <button class="score-viewer-button" id="scoreMetroSound" type="button" onclick="toggleMetronome()">메트로놈 켜기</button>
+    </form>
+    <p>한 쪽에 4박자 24마디라면 96박을 입력하세요. 칸을 비우면 기존 스크롤 속도를 기준으로 맞춥니다.</p>
   </div>
   <div class="score-workspace">
     <div class="score-viewer-stage" id="scoreViewerStage"></div>
-    <label class="score-rail" title="위로 밀면 빨라집니다"><input aria-label="자동 스크롤 속도" aria-orientation="vertical" id="scoreScrollSpeed" type="range" min="1" max="60" step="1" value="12" disabled></label>
+    <label class="score-rail" title="위로 밀면 BPM이 올라갑니다"><input aria-label="자동 스크롤 메트로놈 BPM" aria-orientation="vertical" id="scoreScrollSpeed" type="range" min="30" max="240" step="1" value="60" disabled></label>
     <button type="button" class="score-corner" id="scoreScrollTouch" aria-label="자동 스크롤 시작" aria-pressed="false" disabled><span aria-hidden="true">▶</span></button>
     <div id="scoreRepeatNotice" role="status"></div>
     <section id="scoreRepeatPanel" class="score-repeat-panel" aria-label="반복 기호 설정" hidden>
@@ -1760,9 +1781,9 @@ html.studio-locked #cloudModal .modal-title { color:var(--gold); font-size:25px;
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
 <script src="supabase-config.js"></script>
-<script src="supabase-storage.js?v=studio2"></script>
+<script src="supabase-storage.js?v=tempo1"></script>
 <script src="score-navigation.js?v=studio2"></script>
-<script src="score-reader.js?v=studio2"></script>
+<script src="score-reader.js?v=tempo1"></script>
 
 <script>
 // Loaded only after the server confirms ownership.
@@ -2137,6 +2158,9 @@ function updateMetronomeUI() {
   beats.value=metronomeBeats;
   toggle.textContent=metronomeRunning?'■ 메트로놈 정지':'▶ 메트로놈 시작';
   toggle.classList.toggle('active',metronomeRunning);
+  const scoreSound=document.getElementById('scoreMetroSound');
+  scoreSound.textContent=metronomeRunning?'메트로놈 끄기':'메트로놈 켜기';
+  scoreSound.setAttribute('aria-pressed',String(metronomeRunning));
   shell.classList.toggle('running',metronomeRunning);
   renderMetronomeDots();
 }
@@ -2144,9 +2168,10 @@ function renderMetronomeDots() {
   const dots=document.getElementById('metronomeDots'); if(!dots) return;
   dots.innerHTML=Array.from({length:metronomeBeats},(_,index)=>`<span class="metro-dot${index===0?' accent':''}${metronomeRunning&&index===metronomeBeatIndex?' active':''}"></span>`).join('');
 }
-function setMetronomeBpm(value) {
+function setMetronomeBpm(value,fromScore=false) {
   metronomeBpm=Math.min(240,Math.max(30,parseInt(value,10)||60));
   localStorage.setItem('guitar_metronome_bpm',String(metronomeBpm));
+  if (!fromScore) ScoreReader.useMetronome(metronomeBpm);
   if(metronomeRunning) restartMetronome(); else updateMetronomeUI();
 }
 function adjustMetronomeBpm(delta) { setMetronomeBpm(metronomeBpm+delta); }

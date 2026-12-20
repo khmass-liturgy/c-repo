@@ -7,6 +7,13 @@ window.ScoreReader = (() => {
   const touch = document.getElementById('scoreScrollTouch');
   const speed = document.getElementById('scoreScrollSpeed');
   const rate = document.getElementById('scoreScrollRate');
+  const minus = document.getElementById('scoreTempoDown');
+  const plus = document.getElementById('scoreTempoUp');
+  const tempoButton = document.getElementById('scoreTempoToggle');
+  const tempoPanel = document.getElementById('scoreTempoPanel');
+  const bpmInput = document.getElementById('scoreBpmInput');
+  const beatsInput = document.getElementById('scorePageBeats');
+  let nextTempo, pixelsPerBeat=12, beatsPerPage=null;
   const speedKey = 'guitar_score_scroll_px_per_second';
   const pdfBase = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/';
   let session = null;
@@ -20,6 +27,7 @@ window.ScoreReader = (() => {
     try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
   }
   const validSpeed = value => Number.isInteger(value) && value>=1 && value<=60;
+  const validTempo = value => Number.isInteger(value) && value>=30 && value<=240;
 
   function preferences(current, pieceKey) {
     const account = window.CRepoSupabase;
@@ -36,10 +44,23 @@ window.ScoreReader = (() => {
       try { localStorage.setItem(key,JSON.stringify({values,pending})); return true; }
       catch { return false; }
     }
-    function applySpeed() {
+    function applySpeed(final=false) {
       const legacy = stored(speedKey);
-      speed.value = String(validSpeed(values.speed)?values.speed:validSpeed(legacy)?legacy:12);
+      pixelsPerBeat=validSpeed(values.speed)?values.speed:validSpeed(legacy)?legacy:12;
+      beatsPerPage=Number.isInteger(values.beats_per_page) && values.beats_per_page>0 ? values.beats_per_page : null;
+      // An explicit practice tempo takes precedence over the last tempo for this piece.
+      const bpm=nextTempo ?? (metronomeRunning || !validTempo(values.bpm) ? metronomeBpm : values.bpm);
+      speed.value=String(bpm);
       displaySpeed();
+      if (!final) return;
+      nextTempo=undefined;
+      if (metronomeBpm!==bpm) setMetronomeBpm(bpm,true);
+      if (online) {
+        const initial={};
+        if (!validSpeed(values.speed)) initial.speed=pixelsPerBeat;
+        if (values.bpm!==bpm) initial.bpm=bpm;
+        if (Object.keys(initial).length) change(initial);
+      }
     }
     function flush() {
       clearTimeout(timer);
@@ -83,7 +104,7 @@ window.ScoreReader = (() => {
     }
     async function load() {
       applySpeed();
-      if (!owner) { status('기기에 저장'); return; }
+      if (!owner) { applySpeed(true); status('기기에 저장'); return; }
       status('설정 불러오는 중…');
       try {
         while (writes.has(key)) await writes.get(key);
@@ -98,12 +119,14 @@ window.ScoreReader = (() => {
         if (!active()) return;
         online=true;
         Object.assign(values,remote||{},pending);
-        applySpeed();
         persist();
         status(remote?'☁ 동기화됨':'☁ 자동 저장');
       } catch { status('기기 설정 사용'); }
       finally { loading=false; }
-      if (active() && Object.keys(pending).length) flush();
+      if (active()) {
+        applySpeed(true);
+        if (Object.keys(pending).length) flush();
+      }
     }
     function readNavigation(id,legacyId,detected) {
       const legacy=legacyId && stored('score-routes-v1:'+legacyId);
@@ -112,7 +135,6 @@ window.ScoreReader = (() => {
       const migrate=legacy && (!saved || (matching && saved.automatic && !saved.edited));
       const config=migrate ? legacy : matching ? saved : null;
       const initial={};
-      if (online && !validSpeed(values.speed)) initial.speed=Number(speed.value);
       if (online && id && (migrate || (!saved && detected))) {
         initial.navigation={id,auto:config?.auto!==false,marks:config?.marks||detected,
           automatic:!config?.marks,edited:!!migrate};
@@ -123,18 +145,55 @@ window.ScoreReader = (() => {
     const loaded=load();
     return {loaded,flush,readNavigation,
       saveNavigation:(id,settings)=>change({navigation:{...settings,id,edited:true}}),
-      speedChanged:()=>{ if (values.speed!==Number(speed.value)) change({speed:Number(speed.value)},300); },
+      tempoChanged:(bpm,beats)=>{
+        const patch={};
+        if (values.bpm!==bpm) patch.bpm=bpm;
+        if ((values.beats_per_page??null)!==beats) patch.beats_per_page=beats;
+        if (Object.keys(patch).length) change(patch,300);
+      },
       retry:()=>{ if (!loading) flush(); }
     };
   }
 
   function displaySpeed() {
-    rate.textContent = speed.value + ' px/초';
-    speed.setAttribute('aria-valuetext', '초당 ' + speed.value + '픽셀');
+    rate.textContent = speed.value + ' BPM';
+    speed.setAttribute('aria-valuetext', rate.textContent);
+    bpmInput.value=speed.value;
+    minus.disabled=!ready || Number(speed.value)<=30;
+    plus.disabled=!ready || Number(speed.value)>=240;
   }
+  function changeTempo(bpm,beats=beatsPerPage) {
+    if (!ready || !validTempo(bpm)) return;
+    speed.value=String(bpm);
+    beatsPerPage=beats;
+    displaySpeed();
+    if (metronomeBpm!==bpm) setMetronomeBpm(bpm,true);
+    session.prefs.tempoChanged(bpm,beats);
+  }
+  function useMetronome(bpm) {
+    if (ready) changeTempo(bpm);
+    else nextTempo=bpm;
+  }
+  function showTempo(open) {
+    tempoPanel.hidden=!open;
+    tempoButton.setAttribute('aria-expanded',String(open));
+    if (open) {
+      bpmInput.value=speed.value;
+      beatsInput.value=beatsPerPage??'';
+    }
+  }
+  tempoButton.onclick=()=>showTempo(tempoPanel.hidden);
+  minus.onclick=()=>changeTempo(Number(speed.value)-1);
+  plus.onclick=()=>changeTempo(Number(speed.value)+1);
+  document.getElementById('scoreTempoForm').onsubmit=event=>{
+    event.preventDefault();
+    changeTempo(bpmInput.valueAsNumber,beatsInput.value===''?null:beatsInput.valueAsNumber);
+    session?.prefs.flush();
+    showTempo(false);
+  };
   displaySpeed();
-  speed.addEventListener('input', () => { displaySpeed(); session?.prefs.speedChanged(); });
-  speed.addEventListener('change', () => { session?.prefs.speedChanged(); session?.prefs.flush(); });
+  speed.addEventListener('input', () => changeTempo(Number(speed.value)));
+  speed.addEventListener('change', () => { changeTempo(Number(speed.value)); session?.prefs.flush(); });
   window.addEventListener('online', () => session?.prefs.retry());
   window.addEventListener('pagehide', () => session?.prefs.flush());
 
@@ -149,29 +208,46 @@ window.ScoreReader = (() => {
   }
 
   function updateControls() {
-    toggle.disabled = touch.disabled = speed.disabled = !ready || stage.scrollHeight <= stage.clientHeight + 1;
+    toggle.disabled = touch.disabled = !ready || stage.scrollHeight <= stage.clientHeight + 1;
+    speed.disabled=tempoButton.disabled=!ready;
+    minus.disabled=!ready || Number(speed.value)<=30;
+    plus.disabled=!ready || Number(speed.value)>=240;
     if (toggle.disabled && frame) stop();
+  }
+
+  function distancePerBeat() {
+    if (!beatsPerPage) return pixelsPerBeat;
+    // The reading position can jump backwards on repeats or forwards at a coda.
+    let page=session.page || stage.firstElementChild;
+    while (page.previousElementSibling && stage.scrollTop<page.offsetTop) page=page.previousElementSibling;
+    // Navigation can append a temporary highlight after the final page.
+    while (page.nextElementSibling?.matches('.score-page') && stage.scrollTop>=page.nextElementSibling.offsetTop) page=page.nextElementSibling;
+    session.page=page;
+    const height=page.nextElementSibling?.matches('.score-page') ? page.nextElementSibling.offsetTop-page.offsetTop : page.clientHeight;
+    return height/beatsPerPage;
   }
 
   function toggleScroll() {
     if (frame) { stop(); return; }
     if (!ready || toggle.disabled) return;
+    showTempo(false);
     navigation?.hide();
     if (stage.scrollTop >= stage.scrollHeight - stage.clientHeight - 1) {
       stage.scrollTop = 0;
       navigation?.reset();
     }
     let previous = performance.now();
-    let remainder = 0;
+    let target = stage.scrollTop;
     function advance(now) {
-      remainder += Number(speed.value) * Math.min(now - previous, 100) / 1000;
+      const beats=Number(speed.value) * Math.max(0,now-previous) / 60000;
+      target += distancePerBeat() * beats;
       previous = now;
-      const pixels = Math.floor(remainder);
-      if (pixels > 0) {
-        const before = stage.scrollTop;
-        stage.scrollTop += pixels;
-        remainder -= pixels;
+      const before = stage.scrollTop;
+      // Keep fractional positions across frames, including at non-integer display scales.
+      if (target-before >= .5) {
+        stage.scrollTop = target;
         if (navigation?.advance(before) === 'fine') { stop(); return; }
+        if (Math.abs(stage.scrollTop-target)>1) target=stage.scrollTop;
       }
       if (stage.scrollTop >= stage.scrollHeight - stage.clientHeight - 1) { stop(); return; }
       frame = requestAnimationFrame(advance);
@@ -192,6 +268,7 @@ window.ScoreReader = (() => {
 
   function dispose() {
     stop();
+    showTempo(false);
     ready = false;
     navigation?.clear();
     updateControls();
@@ -391,5 +468,5 @@ window.ScoreReader = (() => {
       }
     } catch { showFallback(current); }
   }
-  return {open, close};
+  return {open, close, useMetronome};
 })();

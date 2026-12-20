@@ -44,7 +44,10 @@ async function main() {
       if (table === 'score_preferences') {
         const filter = {};
         const query = {
-          select() { return query; },
+          select(columns) {
+            assert.equal(columns,'speed,bpm,beats_per_page,navigation');
+            return query;
+          },
           eq(key, value) { filter[key] = value; return query; },
           upsert(data, options) {
             assert.equal(options.onConflict, 'owner_id,piece_key');
@@ -131,7 +134,13 @@ async function main() {
   await api.scorePreferences(user.id, 'piece:A', {speed:12, navigation:{auto:false, marks:[]}});
   await api.scorePreferences(user.id, 'piece:B', {speed:35});
   await api.scorePreferences(user.id, 'piece:A', {speed:22});
+  await api.scorePreferences(user.id, 'piece:A', {bpm:92, beats_per_page:128});
   const first = await api.scorePreferences(user.id, 'piece:A');
+  assert.equal(first.bpm,92);
+  assert.equal(first.beats_per_page,128);
+  await api.scorePreferences(user.id, 'piece:A', {beats_per_page:null});
+  assert.equal((await api.scorePreferences(user.id,'piece:A')).bpm,92);
+  assert.equal((await api.scorePreferences(user.id,'piece:A')).beats_per_page,null);
   assert.equal(first.speed, 22);
   assert.equal(first.navigation.auto, false);
   assert.equal((await api.scorePreferences(user.id, 'piece:B')).speed, 35);
