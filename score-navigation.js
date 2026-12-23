@@ -212,6 +212,9 @@ window.ScoreNavigation = (() => {
     }
     let used = new Set(), returning = null, scanning = false, incomplete = false;
     let automatic = true;
+    // Keep only detected geometry, never PDFs, score images or manual edits.
+    // The owner's session is torn down with the page on sign-out.
+    const analysisCache=new Map();
     const reset = () => { used.clear(); returning=null; };
     function notice(text, permanent=false) {
       clearTimeout(noticeTimer);
@@ -388,11 +391,22 @@ window.ScoreNavigation = (() => {
       } catch {}
       render();
     }
-    async function scanPdf(pdf,prefs) {
+    async function scanPdf(pdf,prefs,displayWork) {
       const current=begin();
       current.prefs=prefs;
+      const id=pdf.fingerprints[0];
+      const cacheKey=id && JSON.stringify([pdf.fingerprints,pdf.numPages]);
+      const cached=cacheKey && analysisCache.get(cacheKey);
+      if (cached) {
+        systems=cached.systems;
+        detected=cached.detected;
+        finish(id);
+        return;
+      }
       for (let p=0;p<pages.length;p++) {
+        // Defer recognition until the visible page and its neighbours are painted.
         await new Promise(resolve=>setTimeout(resolve,30));
+        await displayWork?.();
         if (job!==current) return;
         const canvas=document.createElement('canvas');
         try {
@@ -402,9 +416,15 @@ window.ScoreNavigation = (() => {
           const viewport=page.getViewport({scale:Math.min(1280/size.width,2200/size.height)});
           canvas.width=Math.ceil(viewport.width);
           canvas.height=Math.ceil(viewport.height);
-          current.task=page.render({canvasContext:canvas.getContext('2d',{willReadFrequently:true}),viewport});
-          await current.task.promise;
-          current.task=null;
+          const visible=pages[p].querySelector('canvas');
+          const ctx=canvas.getContext('2d',{willReadFrequently:true});
+          if (visible && visible.width>=canvas.width && visible.height>=canvas.height) {
+            ctx.drawImage(visible,0,0,canvas.width,canvas.height);
+          } else {
+            current.task=page.render({canvasContext:ctx,viewport});
+            await current.task.promise;
+            current.task=null;
+          }
           if (job!==current) return;
           const {marks,staff}=readStaff(canvas);
           systems[p]=staff;
@@ -418,7 +438,11 @@ window.ScoreNavigation = (() => {
         } catch { if (job!==current) return; incomplete=true; }
         finally { canvas.width=0; }
       }
-      finish(pdf.fingerprints[0]);
+      if (!incomplete && cacheKey) {
+        if (analysisCache.size>=12) analysisCache.delete(analysisCache.keys().next().value);
+        analysisCache.set(cacheKey,{systems,detected});
+      }
+      finish(id);
     }
     function scanImage(image,prefs,imageKey) {
       begin().prefs=prefs;

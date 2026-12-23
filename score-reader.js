@@ -15,7 +15,17 @@ window.ScoreReader = (() => {
   const beatsInput = document.getElementById('scorePageBeats');
   let nextTempo, pixelsPerBeat=12, beatsPerPage=null;
   const speedKey = 'guitar_score_scroll_px_per_second';
-  const pdfBase = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/';
+  const pdfBase = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/';
+  const loadPdfEngine = () => import(pdfBase + 'legacy/build/pdf.min.mjs');
+  const viewToggle = document.getElementById('scoreViewToggle');
+  const options = document.getElementById('scoreViewOptions');
+  const pageNumber = document.getElementById('scorePageNumber');
+  const pageForm = document.getElementById('scorePageForm');
+  const pageCount = document.getElementById('scorePages');
+  const zoomOut = document.getElementById('scoreZoomOut');
+  const zoomIn = document.getElementById('scoreZoomIn');
+  const resetZoom = document.getElementById('scoreZoomReset');
+  const contrast = document.getElementById('scoreContrast');
   let session = null;
   let frame = 0;
   let ready = false;
@@ -175,6 +185,7 @@ window.ScoreReader = (() => {
     else nextTempo=bpm;
   }
   function showTempo(open) {
+    if (open) showOptions(false);
     tempoPanel.hidden=!open;
     tempoButton.setAttribute('aria-expanded',String(open));
     if (open) {
@@ -208,12 +219,85 @@ window.ScoreReader = (() => {
   }
 
   function updateControls() {
+    viewToggle.disabled=!ready;
     toggle.disabled = touch.disabled = !ready || stage.scrollHeight <= stage.clientHeight + 1;
     speed.disabled=tempoButton.disabled=!ready;
     minus.disabled=!ready || Number(speed.value)<=30;
     plus.disabled=!ready || Number(speed.value)>=240;
     if (toggle.disabled && frame) stop();
   }
+
+  function showOptions(open) {
+    options.hidden=!open;
+    viewToggle.setAttribute('aria-expanded',String(open));
+    if (open) {
+      stop();
+      showTempo(false);
+      navigation?.hide();
+      pageNumber.value=String(currentPage()+1);
+    }
+  }
+  function currentPage() {
+    const pages=session.sheets;
+    let index=session.index;
+    const top=stage.scrollTop+stage.clientHeight*.25;
+    while(index>0 && pages[index].offsetTop>top) index--;
+    while(index+1<pages.length && pages[index+1].offsetTop<=top) index++;
+    return index;
+  }
+  function updatePage() {
+    if (!session?.sheets) return;
+    // A resize can emit a scroll event before the resize observer runs.
+    if (session.stageWidth!==stage.clientWidth) return;
+    const index=currentPage();
+    const total=session.sheets.length;
+    const page=session.sheets[index];
+    session.topFraction=(stage.scrollTop-page.offsetTop)/Math.max(1,page.clientHeight);
+    if (index===session.index && (pageCount.textContent || total===1)) return;
+    session.index=index;
+    pageCount.textContent=total>1?(index+1)+'/'+total:'';
+    if (document.activeElement!==pageNumber) pageNumber.value=String(index+1);
+  }
+  function attachSheets(sheets) {
+    session.sheets=sheets;
+    session.index=0;
+    session.stageWidth=stage.clientWidth;
+    pageForm.hidden=sheets.length<2;
+    pageNumber.max=String(sheets.length);
+    updatePage();
+  }
+  function zoom(percent) {
+    if (!session?.sheets) return;
+    stop();
+    const page=session.sheets[currentPage()];
+    const y=(stage.scrollTop-page.offsetTop)/page.clientHeight;
+    const x=(stage.scrollLeft+stage.clientWidth/2)/stage.scrollWidth;
+    session.zoom=percent;
+    stage.style.setProperty('--score-width',percent+'%');
+    stage.scrollLeft=x*stage.scrollWidth-stage.clientWidth/2;
+    stage.scrollTop=page.offsetTop+y*page.clientHeight;
+    zoomOut.disabled=percent<=75;
+    zoomIn.disabled=percent>=250;
+    resetZoom.textContent=percent===100?'너비 맞춤':percent+'%';
+    session.redraw?.();
+    updateControls();
+    updatePage();
+  }
+  viewToggle.onclick=()=>showOptions(options.hidden);
+  zoomOut.onclick=()=>zoom(session.zoom-25);
+  zoomIn.onclick=()=>zoom(session.zoom+25);
+  resetZoom.onclick=()=>zoom(100);
+  contrast.onclick=()=>contrast.setAttribute('aria-pressed',String(stage.classList.toggle('ink-boost')));
+  pageForm.onsubmit=event=>{
+    event.preventDefault();
+    const page=session.sheets[pageNumber.valueAsNumber-1];
+    if (!page) return;
+    showOptions(false);
+    stage.scrollTop=page.offsetTop;
+    navigation?.reset();
+    updatePage();
+  };
+  stage.addEventListener('scroll',updatePage,{passive:true});
 
   function distancePerBeat() {
     if (!beatsPerPage) return pixelsPerBeat;
@@ -230,6 +314,7 @@ window.ScoreReader = (() => {
   function toggleScroll() {
     if (frame) { stop(); return; }
     if (!ready || toggle.disabled) return;
+    showOptions(false);
     showTempo(false);
     navigation?.hide();
     if (stage.scrollTop >= stage.scrollHeight - stage.clientHeight - 1) {
@@ -264,10 +349,21 @@ window.ScoreReader = (() => {
   stage.addEventListener('pointerdown', stop);
   stage.addEventListener('wheel', stop, {passive:true});
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
-  new ResizeObserver(updateControls).observe(stage);
+  new ResizeObserver(()=>{
+    if (session?.sheets && stage.clientWidth && session.stageWidth!==stage.clientWidth) {
+      const page=session.sheets[session.index];
+      session.stageWidth=stage.clientWidth;
+      stop();
+      stage.scrollTop=page.offsetTop+session.topFraction*page.clientHeight;
+    }
+    updateControls();
+    updatePage();
+    session?.redraw?.();
+  }).observe(stage);
 
   function dispose() {
     stop();
+    showOptions(false);
     showTempo(false);
     ready = false;
     navigation?.clear();
@@ -278,10 +374,18 @@ window.ScoreReader = (() => {
     session = null;
     old?.controller.abort();
     old?.observer?.disconnect();
+    clearTimeout(old?.redrawTimer);
     old?.renderTask?.cancel();
     old?.loadingTask?.destroy().catch(() => {});
     old?.wakeLock?.release().catch(() => {});
+    for (const canvas of stage.querySelectorAll('canvas')) canvas.width=0;
     stage.replaceChildren();
+    stage.style.removeProperty('--score-width');
+    stage.classList.remove('ink-boost');
+    contrast.setAttribute('aria-pressed','false');
+    resetZoom.textContent='너비 맞춤';
+    zoomOut.disabled=zoomIn.disabled=false;
+    pageCount.textContent='';
     if (old?.blobUrl) URL.revokeObjectURL(old.blobUrl);
   }
 
@@ -305,6 +409,10 @@ window.ScoreReader = (() => {
     if (session !== current) return;
     stop();
     ready = false;
+    showOptions(false);
+    current.sheets=null;
+    current.redraw=null;
+    clearTimeout(current.redrawTimer);
     navigation?.clear();
     updateControls();
     current.observer?.disconnect();
@@ -349,12 +457,12 @@ window.ScoreReader = (() => {
   }
 
   async function displayPdf(current, source) {
-    const pdfjs = await import(pdfBase + 'legacy/build/pdf.min.mjs');
+    const pdfjs = await loadPdfEngine();
     if (session !== current) return;
     pdfjs.GlobalWorkerOptions.workerSrc = pdfBase + 'legacy/build/pdf.worker.min.mjs';
     current.loadingTask = pdfjs.getDocument({
-      ...source, isEvalSupported:false, cMapUrl:pdfBase + 'cmaps/', cMapPacked:true,
-      standardFontDataUrl:pdfBase + 'standard_fonts/'
+      ...source, cMapUrl:pdfBase + 'cmaps/', cMapPacked:true,
+      standardFontDataUrl:pdfBase + 'standard_fonts/', wasmUrl:pdfBase+'wasm/', iccUrl:pdfBase+'iccs/'
     });
     const pdf = await current.loadingTask.promise;
     if (session !== current) return;
@@ -363,48 +471,80 @@ window.ScoreReader = (() => {
     const size = first.getViewport({scale:1});
     const pages = document.createDocumentFragment();
     const near = new Set();
-    let rendering = false;
+    let rendering;
+    const active=()=>session===current && current.sheets;
+    const resolution = () => Math.min(2.5,Math.max(1.5,window.devicePixelRatio || 1));
+    const desired = slot => Math.round(slot.clientWidth*resolution());
+    function release(slot) {
+      const canvas=slot.querySelector('canvas');
+      if (canvas) { canvas.remove(); canvas.width=0; }
+      delete slot.dataset.resolution;
+    }
+    function nextSlot() {
+      const center=stage.scrollTop+stage.clientHeight/2;
+      return Array.from(near)
+        .filter(slot=>slot.clientWidth && Number(slot.dataset.resolution)!==desired(slot))
+        .sort((a,b)=>Math.abs(a.offsetTop+a.clientHeight/2-center)-Math.abs(b.offsetTop+b.clientHeight/2-center))[0];
+    }
 
     // Reserve every page's space, but only keep canvases around the viewport.
-    async function drawNearby() {
-      if (rendering) return;
-      rendering = true;
-      try {
-        for (const slot of near) {
-          if (session !== current) return;
-          if (slot.firstChild) continue;
+    async function drawQueue() {
+        while (active()) {
+          const slot=nextSlot();
+          if (!slot) return;
           const page = await pdf.getPage(Number(slot.dataset.page));
-          if (session !== current) return;
+          if (!active()) return;
           if (!near.has(slot)) continue;
           const natural = page.getViewport({scale:1});
           slot.style.aspectRatio = natural.width + ' / ' + natural.height;
-          const scale = Math.min(slot.clientWidth * Math.min(devicePixelRatio || 1, 2) / natural.width,
-            2800 / Math.max(natural.width, natural.height));
+          const width=desired(slot);
+          // Bound the backing store even at maximum zoom on a high-DPI tablet.
+          const scale = Math.min(width / natural.width,
+            4096 / Math.max(natural.width, natural.height),
+            Math.sqrt(6000000 / (natural.width * natural.height)));
           const viewport = page.getViewport({scale});
           const canvas = document.createElement('canvas');
           canvas.width = Math.max(1, Math.ceil(viewport.width));
           canvas.height = Math.max(1, Math.ceil(viewport.height));
-          slot.append(canvas);
-          current.renderTask = page.render({canvasContext:canvas.getContext('2d'), viewport});
+          current.renderTask = page.render({canvas, viewport});
           await current.renderTask.promise;
           current.renderTask = null;
           page.cleanup();
-          if (session !== current) return;
-          ready = true;
+          if (!active()) return;
+          if (!near.has(slot)) { canvas.width=0; continue; }
+          // Swap only when the new resolution is ready, keeping the old page visible.
+          release(slot);
+          slot.append(canvas);
+          slot.dataset.resolution=String(width);
+          if (!current.started) {
+            current.started=true;
+            current.prefs.loaded.then(()=>{
+              if (!active()) return;
+              ready=true;
+              updateControls();
+              navigation?.scanPdf(pdf,current.prefs,()=>rendering);
+            });
+          }
           updateControls();
         }
-      } catch { showFallback(current); }
-      finally { rendering = false; }
     }
+    function drawNearby() {
+      if (rendering || !active()) return;
+      rendering=drawQueue().catch(()=>showFallback(current)).finally(()=>{rendering=null;});
+    }
+    current.redraw=()=>{
+      clearTimeout(current.redrawTimer);
+      current.redrawTimer=setTimeout(drawNearby,120);
+    };
 
     current.observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
         const slot = entry.target;
         if (entry.isIntersecting) near.add(slot);
-        else { near.delete(slot); slot.replaceChildren(); }
+        else { near.delete(slot); release(slot); }
       }
       void drawNearby();
-    }, {root:stage, rootMargin:'100% 0px'});
+    }, {root:stage, rootMargin:'60% 0px 100% 0px'});
     for (let n = 1; n <= pdf.numPages; n++) {
       const slot = document.createElement('div');
       slot.className = 'score-page';
@@ -416,12 +556,14 @@ window.ScoreReader = (() => {
       current.observer.observe(slot);
     }
     stage.replaceChildren(pages);
-    navigation?.scanPdf(pdf,current.prefs);
+    attachSheets(Array.from(stage.children));
+    near.add(stage.firstElementChild);
+    drawNearby();
   }
 
   async function open({title, pieceKey, imageKey, fileName = '', mimeType = '', getUrl, getFile, file, external = false, libraryChoices, onSelectLibrary}) {
     dispose();
-    const current = {title:title || '악보', controller:new AbortController(), external, libraryChoices, onSelectLibrary};
+    const current = {title:title || '악보', controller:new AbortController(), external, libraryChoices, onSelectLibrary,zoom:100};
     session = current;
     current.pieceKey=pieceKey||'piece:'+(title||fileName);
     current.prefs=preferences(current,current.pieceKey);
@@ -431,6 +573,10 @@ window.ScoreReader = (() => {
     document.documentElement.classList.remove('score-request-loading');
     message('악보를 여는 중…');
     stage.scrollTop = 0;
+    if (mimeType==='application/pdf' || /\.pdf$/i.test(fileName)) {
+      // Overlap loading PDF.js with the signed URL request. Never prefetch private scores.
+      void loadPdfEngine().catch(()=>{});
+    }
     navigator.wakeLock?.request('screen').then(lock => {
       if (session === current) current.wakeLock = lock;
       else lock.release().catch(() => {});
@@ -438,7 +584,6 @@ window.ScoreReader = (() => {
     try {
       let blob = file || (getFile && await getFile());
       if (!blob) current.url = await getUrl();
-      await current.prefs.loaded;
       if (session !== current) return;
       const path = current.url ? new URL(current.url, location.href).pathname : fileName;
       if (external && !/\.(pdf|jpe?g|png|webp)$/i.test(path)) {
@@ -454,8 +599,11 @@ window.ScoreReader = (() => {
       } else {
         const image = document.createElement('img');
         image.alt = current.title;
-        image.onload = () => {
+        image.decoding='async';
+        image.onload = async () => {
+          await current.prefs.loaded;
           if (session !== current) return;
+          attachSheets([image]);
           ready = true;
           updateControls();
           navigation?.scanImage(image,current.prefs,imageKey);

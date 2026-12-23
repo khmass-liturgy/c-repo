@@ -320,6 +320,15 @@ h1 em { font-style:italic; color:var(--gold); }
 .score-viewer-bar { flex:0 0 auto; min-height:54px; display:flex; align-items:center; gap:10px; padding:6px 12px; background:#1d1d1d; }
 .score-viewer-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; font-size:15px; }
 #scoreSyncStatus { color:#dcc693; font-size:12px; white-space:nowrap; }
+#scoreViewToggle { font-size:14px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+#scoreViewToggle[aria-expanded=true], #scoreContrast[aria-pressed=true] { color:#191714; background:#edcf97; }
+.score-view-options { display:flex; align-items:center; justify-content:center; gap:8px; padding:6px; background:#181818; flex-wrap:wrap; font-size:14px; }
+.score-view-options[hidden] { display:none; }
+.score-view-options form,.score-zoom { display:flex; align-items:center; gap:5px; }
+.score-view-options form[hidden] { display:none; }
+.score-view-options input { color:#fff; background:#111; border:1px solid #76644a; border-radius:4px; font:inherit; font-size:16px; padding:5px; text-align:center; width:62px; }
+.score-view-options button:disabled { opacity:.5; }
+#scoreZoomReset { min-width:76px; font-variant-numeric:tabular-nums; }
 .score-viewer-button { min-width:42px; min-height:42px; padding:7px 11px; color:#fff; background:#333; border:1px solid #555; border-radius:4px; font:inherit; cursor:pointer; }
 .score-workspace { flex:1 1 auto; min-height:0; position:relative; }
 .score-viewer-stage { position:absolute; inset:0; overflow:auto; overscroll-behavior:contain; background:#262626; overflow-anchor:none; }
@@ -341,7 +350,10 @@ h1 em { font-style:italic; color:var(--gold); }
 #scoreRepeatNotice:empty { display:none; }
 .score-workspace.marking .score-viewer-stage { cursor:crosshair; }
 .score-workspace.marking .score-corner,.score-workspace.marking .score-rail { display:none; }
-.score-viewer-stage img, .score-page { display:block; width:100%; margin:0 auto; background:white; }
+.score-viewer-stage img, .score-page { display:block; width:var(--score-width,100%); max-width:none; margin:0 auto; background:white; }
+.score-page:empty { background:#eee; display:grid; place-items:center; }
+.score-page:empty::before { content:attr(aria-label); font-size:16px; color:#67625a; }
+.score-viewer-stage.ink-boost img,.score-viewer-stage.ink-boost canvas { filter:grayscale(1) brightness(.81) contrast(1.65); }
 .score-page + .score-page { margin-top:6px; }
 .score-page canvas { display:block; width:100%; height:100%; }
 .score-scroll-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px 12px; padding:5px 10px; background:#252525; }
@@ -367,7 +379,11 @@ html.score-request-loading .app { display:none; }
 }
 html.score-request-loading .direct-score-loading { display:flex; }
 @media (max-width:700px) {
-  .score-viewer-bar { min-height:58px; }
+  .score-viewer-bar { min-height:58px; gap:5px; padding-inline:5px; }
+  .score-viewer-bar .score-viewer-button { font-size:13px; padding-inline:6px; }
+  #scoreSyncStatus { max-width:20vw; overflow:hidden; text-overflow:ellipsis; font-size:11px; }
+  .score-view-options { font-size:13px; gap:5px; }
+  .score-view-options .score-viewer-button { padding-inline:7px; }
   .score-scroll-bar { gap:6px; padding-inline:4px; font-size:13px; }
   .score-scroll-bar .score-viewer-button { font-size:13px; padding-inline:6px; }
   .score-rail { width:30px; right:0; }
@@ -1711,7 +1727,19 @@ html.studio-locked #cloudModal .modal-title { color:var(--gold); font-size:25px;
     <button class="score-viewer-button" type="button" onclick="closeScoreViewer()" aria-label="악보 닫기">✕</button>
     <strong class="score-viewer-title" id="scoreViewerTitle">악보</strong>
     <span id="scoreSyncStatus" role="status"></span>
+    <button class="score-viewer-button" type="button" id="scoreViewToggle" aria-expanded="false" aria-controls="scoreViewOptions" disabled>보기 <span id="scorePages"></span> ▾</button>
     <button class="score-viewer-button" id="scoreFullscreenBtn" type="button" onclick="toggleScoreFullscreen()">전체 화면</button>
+  </div>
+  <div id="scoreViewOptions" class="score-view-options" hidden>
+    <div class="score-zoom" role="group" aria-label="악보 확대">
+      <button type="button" class="score-viewer-button" id="scoreZoomOut" aria-label="축소">−</button>
+      <button type="button" class="score-viewer-button" id="scoreZoomReset" aria-label="화면 너비에 맞추기">너비 맞춤</button>
+      <button type="button" class="score-viewer-button" id="scoreZoomIn" aria-label="확대">＋</button>
+    </div>
+    <button type="button" class="score-viewer-button" id="scoreContrast" aria-pressed="false">또렷하게</button>
+    <form id="scorePageForm"><input id="scorePageNumber" type="number" inputmode="numeric" min="1" required aria-label="이동할 쪽">
+      <button class="score-viewer-button" type="submit">쪽 이동</button>
+    </form>
   </div>
   <div class="score-scroll-bar">
     <button class="score-viewer-button" type="button" id="scoreScrollToggle" aria-pressed="false" disabled>▶ 자동 스크롤</button>
@@ -1782,8 +1810,8 @@ html.studio-locked #cloudModal .modal-title { color:var(--gold); font-size:25px;
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
 <script src="supabase-config.js"></script>
 <script src="supabase-storage.js?v=tempo1"></script>
-<script src="score-navigation.js?v=studio2"></script>
-<script src="score-reader.js?v=tempo1"></script>
+<script src="score-navigation.js?v=reader6"></script>
+<script src="score-reader.js?v=reader6"></script>
 
 <script>
 // Loaded only after the server confirms ownership.
