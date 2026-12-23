@@ -1809,9 +1809,9 @@ html.studio-locked #cloudModal .modal-title { color:var(--gold); font-size:25px;
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
 <script src="supabase-config.js"></script>
-<script src="supabase-storage.js?v=tempo1"></script>
+<script src="supabase-storage.js?v=viewprefs1"></script>
 <script src="score-navigation.js?v=reader6"></script>
-<script src="score-reader.js?v=reader6"></script>
+<script src="score-reader.js?v=viewprefs1"></script>
 
 <script>
 // Loaded only after the server confirms ownership.
@@ -3431,7 +3431,7 @@ function openRepertoireScore(title) {
   if(d.scoreStoragePath)return openStoredScore(d.scoreStoragePath,d.scoreFileName,d.scoreMimeType,title);
   const source=d.recoveredScore;
   if(source && CRepoSupabase.user()?.id===source.owner) {
-    return ScoreReader.open({title,pieceKey:pieceReaderKey(title),fileName:source.name,mimeType:'application/pdf',
+    return ScoreReader.open({title,pieceKey:pieceReaderKey(title),viewKey:'recovered:'+source.id,fileName:source.name,mimeType:'application/pdf',
       getFile:()=>CRepoSupabase.readRecoveredScore(source.id,source.size,source.sha)});
   }
   const url=safeExternalUrl(d.scoreLink);

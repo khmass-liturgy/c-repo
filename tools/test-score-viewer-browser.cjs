@@ -36,11 +36,20 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
       if(!['index.html','score-navigation.js','score-reader.js'].includes(file))return r.abort();
       return r.fulfill({body:fs.readFileSync(file),contentType:file==='index.html'?'text/html; charset=utf-8':'text/javascript; charset=utf-8'});
     });
+    const records=new Map();
+    await p.exposeFunction('mockPrefs',async (key,patch)=>{
+      if (patch) {
+        await new Promise(resolve=>setTimeout(resolve,40));
+        records.set(key,{...records.get(key),...patch});
+      }
+      return records.get(key)||null;
+    });
     await p.goto('https://test.invalid/');
     await p.evaluate(()=>{
-      window.CRepoSupabase={user:()=>({id:'fixture'}),scorePreferences:async()=>null};
+      window.CRepoSupabase={user:()=>({id:'fixture'}),scorePreferences:(_,key,patch)=>mockPrefs(key,patch)};
       document.documentElement.classList.remove('studio-locked');
-      window.openPdf=()=>ScoreReader.open({title:'Score test',fileName:'test.pdf',mimeType:'application/pdf',getUrl:()=>location.origin+'/test.pdf'});
+      window.openPdf=(pieceKey='piece:A')=>ScoreReader.open({title:'Score test',pieceKey,imageKey:'test.pdf',
+        fileName:'test.pdf',mimeType:'application/pdf',getUrl:()=>location.origin+'/test.pdf'});
     });
     await p.evaluate(()=>openPdf());
     await p.waitForFunction(()=>!scoreViewToggle.disabled && scorePages.textContent==='1/8');
@@ -61,17 +70,48 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
     await p.setViewportSize({width:390,height:720});
     await p.waitForFunction(()=>[...document.querySelectorAll('.score-page canvas')].some(c=>c.width<=800));
     assert.equal(await p.textContent('#scorePages'),'6/8');
-    await p.evaluate(()=>ScoreReader.close());
-    await p.evaluate(()=>openPdf());
+    await p.click('#scoreViewToggle');
+    await p.evaluate(()=>{
+      scoreZoomIn.click();
+      scoreZoomIn.click();
+      ScoreReader.close();
+    });
+    await p.evaluate(()=>openPdf('file:test.pdf'));
     await p.waitForFunction(()=>!scoreViewToggle.disabled);
+    assert.equal(await p.textContent('#scoreZoomReset'),'150%');
+    assert.equal(await p.getAttribute('#scoreContrast','aria-pressed'),'true');
+    assert.equal(records.get('file:test.pdf').zoom_percent,150);
+    assert.equal(records.get('file:test.pdf').high_contrast,true);
+    assert.equal(records.get('piece:A').zoom_percent,undefined);
     assert.equal(await p.evaluate(()=>scoreRepeatAdd.disabled),false,'Repeat analysis reused on reopening');
     await p.evaluate(()=>ScoreReader.close());
-    await p.evaluate(src=>ScoreReader.open({title:'Scan test',fileName:'scan.png',getUrl:()=>src}),image);
+    await p.evaluate(src=>{
+      window.openScan=()=>ScoreReader.open({title:'Scan test',pieceKey:'piece:A',imageKey:'scan.png',fileName:'scan.png',getUrl:()=>src});
+      return openScan();
+    },image);
     await p.click('#scoreViewToggle');
+    assert.equal(await p.textContent('#scoreZoomReset'),'너비 맞춤');
+    assert.equal(await p.getAttribute('#scoreContrast','aria-pressed'),'false');
     await p.click('#scoreZoomIn');
     await p.click('#scoreContrast');
     assert.ok(await p.evaluate(()=>scorePageForm.hidden && scoreViewerStage.scrollWidth>scoreViewerStage.clientWidth &&
       scoreViewer.scrollWidth<=innerWidth && getComputedStyle(scoreViewerStage.querySelector('img')).filter.includes('contrast')));
+    await p.waitForFunction(()=>scoreSyncStatus.textContent.includes('저장됨'));
+    await p.evaluate(()=>{ScoreReader.close();localStorage.clear();});
+    await p.evaluate(()=>openScan());
+    await p.click('#scoreViewToggle');
+    assert.equal(await p.textContent('#scoreZoomReset'),'125%');
+    assert.equal(await p.getAttribute('#scoreContrast','aria-pressed'),'true');
+    await p.click('#scoreZoomReset');
+    await p.click('#scoreContrast');
+    await p.waitForFunction(()=>scoreSyncStatus.textContent.includes('저장됨'));
+    assert.equal(records.get('file:scan.png').zoom_percent,100);
+    assert.equal(records.get('file:scan.png').high_contrast,false);
+    await p.evaluate(()=>{ScoreReader.close();localStorage.clear();});
+    await p.evaluate(()=>openPdf());
+    await p.waitForFunction(()=>!scoreViewToggle.disabled);
+    assert.equal(await p.textContent('#scoreZoomReset'),'150%');
+    assert.equal(await p.getAttribute('#scoreContrast','aria-pressed'),'true');
     await p.evaluate(()=>ScoreReader.close());
     assert.deepEqual(errors,[]);
     console.log('PDF_JS_AND_SCAN_OK');

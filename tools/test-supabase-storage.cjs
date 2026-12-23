@@ -45,7 +45,7 @@ async function main() {
         const filter = {};
         const query = {
           select(columns) {
-            assert.equal(columns,'speed,bpm,beats_per_page,navigation');
+            assert.equal(columns,'speed,bpm,beats_per_page,navigation,zoom_percent,high_contrast');
             return query;
           },
           eq(key, value) { filter[key] = value; return query; },
@@ -135,7 +135,12 @@ async function main() {
   await api.scorePreferences(user.id, 'piece:B', {speed:35});
   await api.scorePreferences(user.id, 'piece:A', {speed:22});
   await api.scorePreferences(user.id, 'piece:A', {bpm:92, beats_per_page:128});
+  await api.scorePreferences(user.id, 'piece:A', {zoom_percent:150, high_contrast:true});
+  await api.scorePreferences(user.id, 'piece:A', {high_contrast:false});
   const first = await api.scorePreferences(user.id, 'piece:A');
+  assert.equal(first.zoom_percent,150);
+  assert.equal(first.high_contrast,false);
+  assert.equal((await api.scorePreferences(user.id, 'piece:B')).zoom_percent,undefined);
   assert.equal(first.bpm,92);
   assert.equal(first.beats_per_page,128);
   await api.scorePreferences(user.id, 'piece:A', {beats_per_page:null});

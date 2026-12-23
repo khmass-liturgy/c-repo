@@ -39,7 +39,7 @@ window.ScoreReader = (() => {
   const validSpeed = value => Number.isInteger(value) && value>=1 && value<=60;
   const validTempo = value => Number.isInteger(value) && value>=30 && value<=240;
 
-  function preferences(current, pieceKey) {
+  function preferences(current, pieceKey, viewOnly=false) {
     const account = window.CRepoSupabase;
     const owner = account?.user()?.id;
     const key = 'reader-v1:'+JSON.stringify([owner||null,pieceKey]);
@@ -48,7 +48,13 @@ window.ScoreReader = (() => {
     const pending = cache.pending || {};
     let timer, loading = !!owner, online = false, inFlight;
     const active = () => session===current && owner===account?.user()?.id;
-    const status = text => { if (active()) syncStatus.textContent=text; };
+    const status = text => {
+      if (!active()) return;
+      current.status.set(pieceKey,text);
+      const messages=[...current.status.values()];
+      syncStatus.textContent=['저장 실패','동기화 대기','기기 설정 사용','저장 중…','설정 불러오는 중…']
+        .find(message=>messages.includes(message)) || text;
+    };
     function persist() {
       if (owner !== account?.user()?.id) return false;
       try { localStorage.setItem(key,JSON.stringify({values,pending})); return true; }
@@ -113,8 +119,8 @@ window.ScoreReader = (() => {
       else flush();
     }
     async function load() {
-      applySpeed();
-      if (!owner) { applySpeed(true); status('기기에 저장'); return; }
+      if (!viewOnly) applySpeed();
+      if (!owner) { if (!viewOnly) applySpeed(true); status('기기에 저장'); return; }
       status('설정 불러오는 중…');
       try {
         while (writes.has(key)) await writes.get(key);
@@ -134,7 +140,7 @@ window.ScoreReader = (() => {
       } catch { status('기기 설정 사용'); }
       finally { loading=false; }
       if (active()) {
-        applySpeed(true);
+        if (!viewOnly) applySpeed(true);
         if (Object.keys(pending).length) flush();
       }
     }
@@ -154,6 +160,15 @@ window.ScoreReader = (() => {
     }
     const loaded=load();
     return {loaded,flush,readNavigation,
+      restoreView:()=>{
+        if (!active()) return;
+        const percent=values.zoom_percent;
+        if (Number.isInteger(percent) && percent>=75 && percent<=250 && percent%25===0 && percent!==current.zoom)
+          zoom(percent,false);
+        setContrast(values.high_contrast===true);
+      },
+      saveZoom:percent=>change({zoom_percent:percent},250),
+      saveContrast:enabled=>change({high_contrast:enabled},250),
       saveNavigation:(id,settings)=>change({navigation:{...settings,id,edited:true}}),
       tempoChanged:(bpm,beats)=>{
         const patch={};
@@ -205,8 +220,15 @@ window.ScoreReader = (() => {
   displaySpeed();
   speed.addEventListener('input', () => changeTempo(Number(speed.value)));
   speed.addEventListener('change', () => { changeTempo(Number(speed.value)); session?.prefs.flush(); });
-  window.addEventListener('online', () => session?.prefs.retry());
-  window.addEventListener('pagehide', () => session?.prefs.flush());
+  function flushSettings(current=session) {
+    current?.prefs.flush();
+    if (current && current.view!==current.prefs) current.view.flush();
+  }
+  window.addEventListener('online', () => {
+    session?.prefs.retry();
+    if (session && session.view!==session.prefs) session.view.retry();
+  });
+  window.addEventListener('pagehide', () => flushSettings());
 
   function stop() {
     cancelAnimationFrame(frame);
@@ -266,7 +288,7 @@ window.ScoreReader = (() => {
     pageNumber.max=String(sheets.length);
     updatePage();
   }
-  function zoom(percent) {
+  function zoom(percent,save=true) {
     if (!session?.sheets) return;
     stop();
     const page=session.sheets[currentPage()];
@@ -279,6 +301,7 @@ window.ScoreReader = (() => {
     zoomOut.disabled=percent<=75;
     zoomIn.disabled=percent>=250;
     resetZoom.textContent=percent===100?'너비 맞춤':percent+'%';
+    if (save) session.view.saveZoom(percent);
     session.redraw?.();
     updateControls();
     updatePage();
@@ -287,7 +310,15 @@ window.ScoreReader = (() => {
   zoomOut.onclick=()=>zoom(session.zoom-25);
   zoomIn.onclick=()=>zoom(session.zoom+25);
   resetZoom.onclick=()=>zoom(100);
-  contrast.onclick=()=>contrast.setAttribute('aria-pressed',String(stage.classList.toggle('ink-boost')));
+  function setContrast(enabled) {
+    stage.classList.toggle('ink-boost',enabled);
+    contrast.setAttribute('aria-pressed',String(enabled));
+  }
+  contrast.onclick=()=>{
+    const enabled=!stage.classList.contains('ink-boost');
+    setContrast(enabled);
+    session.view.saveContrast(enabled);
+  };
   pageForm.onsubmit=event=>{
     event.preventDefault();
     const page=session.sheets[pageNumber.valueAsNumber-1];
@@ -348,7 +379,9 @@ window.ScoreReader = (() => {
   touch.addEventListener('click', toggleScroll);
   stage.addEventListener('pointerdown', stop);
   stage.addEventListener('wheel', stop, {passive:true});
-  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { stop(); flushSettings(); }
+  });
   new ResizeObserver(()=>{
     if (session?.sheets && stage.clientWidth && session.stageWidth!==stage.clientWidth) {
       const page=session.sheets[session.index];
@@ -369,7 +402,7 @@ window.ScoreReader = (() => {
     navigation?.clear();
     updateControls();
     const old = session;
-    old?.prefs.flush();
+    flushSettings(old);
     syncStatus.textContent='';
     session = null;
     old?.controller.abort();
@@ -381,8 +414,7 @@ window.ScoreReader = (() => {
     for (const canvas of stage.querySelectorAll('canvas')) canvas.width=0;
     stage.replaceChildren();
     stage.style.removeProperty('--score-width');
-    stage.classList.remove('ink-boost');
-    contrast.setAttribute('aria-pressed','false');
+    setContrast(false);
     resetZoom.textContent='너비 맞춤';
     zoomOut.disabled=zoomIn.disabled=false;
     pageCount.textContent='';
@@ -518,8 +550,9 @@ window.ScoreReader = (() => {
           slot.dataset.resolution=String(width);
           if (!current.started) {
             current.started=true;
-            current.prefs.loaded.then(()=>{
+            current.settingsLoaded.then(()=>{
               if (!active()) return;
+              current.view.restoreView();
               ready=true;
               updateControls();
               navigation?.scanPdf(pdf,current.prefs,()=>rendering);
@@ -561,12 +594,18 @@ window.ScoreReader = (() => {
     drawNearby();
   }
 
-  async function open({title, pieceKey, imageKey, fileName = '', mimeType = '', getUrl, getFile, file, external = false, libraryChoices, onSelectLibrary}) {
+  async function open({title, pieceKey, imageKey, viewKey, fileName = '', mimeType = '', getUrl, getFile, file, external = false, libraryChoices, onSelectLibrary}) {
     dispose();
     const current = {title:title || '악보', controller:new AbortController(), external, libraryChoices, onSelectLibrary,zoom:100};
     session = current;
+    current.status=new Map();
     current.pieceKey=pieceKey||'piece:'+(title||fileName);
     current.prefs=preferences(current,current.pieceKey);
+    // A library file keeps its display settings when linked to a different piece.
+    // Musical settings stay with the repertoire entry.
+    const fileKey=viewKey || (imageKey ? 'file:'+imageKey : current.pieceKey);
+    current.view=fileKey===current.pieceKey ? current.prefs : preferences(current,fileKey,true);
+    current.settingsLoaded=Promise.all([current.prefs.loaded,current.view.loaded]);
     document.getElementById('scoreViewerTitle').textContent = current.title;
     viewer.classList.add('open');
     document.body.classList.add('score-viewer-open');
@@ -601,9 +640,10 @@ window.ScoreReader = (() => {
         image.alt = current.title;
         image.decoding='async';
         image.onload = async () => {
-          await current.prefs.loaded;
+          await current.settingsLoaded;
           if (session !== current) return;
           attachSheets([image]);
+          current.view.restoreView();
           ready = true;
           updateControls();
           navigation?.scanImage(image,current.prefs,imageKey);
