@@ -1202,9 +1202,6 @@ html.studio-locked #cloudModal {
 }
 html.studio-locked #cloudModal .modal { transform:none; border-top:2px solid var(--gold); }
 html.studio-locked #cloudModal .modal-title { color:var(--gold); font-size:25px; }
-.khcg-members { margin:12px 0; color:var(--cream); line-height:1.8; font-size:13px; }
-.khcg-members summary { color:var(--gold); cursor:pointer; }
-.khcg-member { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; border-bottom:1px solid var(--border); margin:8px 0; overflow-wrap:anywhere; }
 </style>
 </head>
 <body>
@@ -1809,7 +1806,7 @@ html.studio-locked #cloudModal .modal-title { color:var(--gold); font-size:25px;
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
 <script src="supabase-config.js"></script>
-<script src="supabase-storage.js?v=viewprefs1"></script>
+<script src="supabase-storage.js?v=khcg-membership1"></script>
 <script src="score-navigation.js?v=reader6"></script>
 <script src="score-reader.js?v=viewprefs1"></script>
 
@@ -2866,30 +2863,11 @@ function formatScoreFileSize(bytes) {
   return size<1024*1024?`${Math.max(1,Math.round(size/1024))}KB`:`${(size/(1024*1024)).toFixed(1)}MB`;
 }
 
-let khcgGrants=new Map(), khcgMembers=[];
-function khcgMemberPanel() {
-  const rows=khcgMembers.map((member,index)=>
-    `<div class="khcg-member"><span>${practiceEscape(member.email)} · ${member.verified?'이메일 확인됨':'이메일 미확인'}<br>
-      <small>회원 코드 ${practiceEscape(member.member_uid)}</small></span>
-      <button type="button" class="btn-ghost" data-approval="${index}">${member.approved?'승인 취소':'승인'}</button></div>`
-  ).join('');
-  return `<details class="khcg-members"><summary>KHCG 회원 승인 관리 · 대기 ${khcgMembers.filter(m=>!m.approved).length}명</summary>
-    <p>공유 링크를 열어 신청한 단원의 회원 코드를 직접 확인한 뒤 승인하세요. 승인된 단원은 KHCG에 공유한 곡만 볼 수 있습니다.</p>
-    ${rows||'<p>신청한 회원이 없습니다.</p>'}<button class="btn-ghost" type="button" data-share-refresh>신청 내역 새로고침</button></details>`;
-}
-async function changeKhcgApproval(member) {
-  const next=!member.approved;
-  if (!confirm(member.email+'\n회원 코드 '+member.member_uid+'\n'+(next?'이 회원에게 KHCG 공유 악보 열람을 허용할까요?':'이 회원의 열람 권한을 취소할까요?'))) return;
-  try {
-    await CRepoSupabase.approveKhcg(member.member_uid,next);
-    await refreshScoreLibraryShareStatus(true);
-    document.querySelector('.khcg-members').open=true;
-  } catch { showToast('회원 권한을 변경하지 못했습니다'); }
-}
+let khcgGrants=new Map();
 async function selectScoreForKhcg(file) {
   if(!cloudUser || !file || scoreShareCreationInProgress.has(file.id)) return;
   let grant=khcgGrants.get(file.path);
-  if(!grant&&!confirm('「'+(file.title||file.fileName)+'」 한 곡을 승인된 KHCG 회원에게 공유할까요?'))return;
+  if(!grant&&!confirm('「'+(file.title||file.fileName)+'」 한 곡을 KHCG 승인 단원과 관리자에게 공유할까요?'))return;
   scoreShareCreationInProgress.add(file.id);
   try {
     if (!grant) {
@@ -2953,7 +2931,6 @@ async function refreshScoreLibraryShareStatus(force=false) {
     const [shares,access]=await Promise.all([CRepoSupabase.listActiveScoreShares(paths),CRepoSupabase.khcgAccess()]);
     if(currentScoreShareStatusKey()!==key)return;
     khcgGrants=new Map(access.scores.map(row=>[row.score_path,row]));
-    khcgMembers=access.members;
     scoreLibraryActiveShares=new Map(shares.map(share=>[share.score_path,share]));
     scoreLibraryShareError='';
     scoreLibraryShareStatusKey=key;
@@ -2969,7 +2946,7 @@ async function refreshScoreLibraryShareStatus(force=false) {
 function showScoreShareLinkModal(url,khcg=false) {
   const modal=document.getElementById('scoreShareLinkModal');
   modal.querySelector('.modal-title').textContent=khcg?'KHCG 회원용 악보 링크':'비공개 악보 링크';
-  modal.querySelector('.score-share-copy-note').textContent=khcg?'KHCG에 로그인하고 회원 승인을 받은 단원만 이 곡을 볼 수 있습니다.':'링크를 받은 누구나 로그인 없이 이 곡을 볼 수 있습니다. 재전달에 유의하세요. 자료실에서 링크를 폐기할 수 있습니다.';
+  modal.querySelector('.score-share-copy-note').textContent=khcg?'KHCG에서 승인된 단원과 관리자는 기존 Google 계정으로 이 곡을 볼 수 있습니다. 별도 승인은 필요하지 않습니다.':'링크를 받은 누구나 로그인 없이 이 곡을 볼 수 있습니다. 재전달에 유의하세요. 자료실에서 링크를 폐기할 수 있습니다.';
   const input=document.getElementById('scoreShareLinkValue');
   input.value=url;
   document.getElementById('scoreShareLinkModal').classList.add('open');
@@ -3095,7 +3072,7 @@ function renderScoreLibrary() {
     <div class="score-library-list">${fileRows||'<div class="score-library-empty">이 카테고리에 악보가 없습니다.</div>'}</div>`:
     `<div class="score-library-list">${fileRows||'<div class="score-library-empty">악보를 추가하려면 카테고리를 선택하세요.</div>'}</div>`;
   container.innerHTML=`<div class="score-library-topline"><div><h2>${khcgScorePickerMode?'KHCG 악보함에 보낼 곡 선택':'악보 자료실'}</h2><p>모든 악보는 기본 비공개입니다. 일반 링크와 KHCG 회원 공유는 곡별로 따로 관리합니다.</p></div>${khcgScorePickerMode?'':'<button class="btn-primary" type="button" data-library-action="new-category">＋ 카테고리 만들기</button>'}</div>
-    ${scoreLibraryShareError?'<button class="btn-ghost" data-share-refresh>공유 상태 다시 확인</button>':shareStatusReady&&!khcgScorePickerMode?khcgMemberPanel():''}
+    ${scoreLibraryShareError?'<button class="btn-ghost" data-share-refresh>공유 상태 다시 확인</button>':shareStatusReady&&!khcgScorePickerMode?'<p>KHCG 공유 악보는 홈페이지에서 승인된 단원과 관리자만 볼 수 있습니다. 단원 승인은 KHCG 홈페이지에서 관리하세요.</p>':''}
     <div class="score-library-layout"><nav class="score-library-categories" aria-label="악보 카테고리">${categoryButtons}</nav><section class="score-library-panel">${mainContent}</section></div>`;
   container.querySelectorAll('[data-library-category]').forEach(button=>button.addEventListener('click',()=>{
     scoreLibrarySelectedCategoryId=button.dataset.libraryCategory; renderScoreLibrary();
@@ -3117,7 +3094,6 @@ function renderScoreLibrary() {
   container.querySelectorAll('[data-share-revoke]').forEach(button=>button.addEventListener('click',()=>revokePrivateScoreLink(button.dataset.shareRevoke)));
   container.querySelectorAll('[data-share-refresh]').forEach(button=>button.addEventListener('click',()=>refreshScoreLibraryShareStatus(true)));
   container.querySelectorAll('[data-khcg-stop]').forEach(button=>button.addEventListener('click',()=>stopKhcgSharing(library.files.find(f=>f.id===button.dataset.khcgStop))));
-  container.querySelectorAll('[data-approval]').forEach(button=>button.addEventListener('click',()=>changeKhcgApproval(khcgMembers[Number(button.dataset.approval)])));
   container.querySelectorAll('[data-library-delete]').forEach(button=>button.addEventListener('click',()=>deleteScoreLibraryFile(button.dataset.libraryDelete)));
   container.querySelectorAll('[data-library-move]').forEach(select=>select.addEventListener('change',()=>moveScoreLibraryFile(select.dataset.libraryMove,select.value)));
   void refreshScoreLibraryShareStatus();

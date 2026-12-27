@@ -205,13 +205,10 @@
   }
 
   async function khcgAccess() {
-    const owner = currentUser.id;
-    const [scores, members] = await Promise.all([
-      getClient().from('khcg_score_grants').select('id,score_path').eq('owner_id',owner),
-      getClient().from('khcg_studio_members').select('member_uid,email,verified,approved').eq('owner_id',owner)
-    ]);
-    if (scores.error || members.error) throw scores.error || members.error;
-    return {scores:scores.data, members:members.data};
+    const {data,error}=await getClient().from('khcg_score_grants')
+      .select('id,score_path').eq('owner_id',currentUser.id);
+    if(error)throw error;
+    return {scores:data};
   }
 
   async function shareWithKhcg(path) {
@@ -227,11 +224,6 @@
     if (error) throw error;
   }
 
-  async function approveKhcg(uid, approved) {
-    const { error } = await getClient().from('khcg_studio_members')
-      .update({approved}).eq('owner_id',currentUser.id).eq('member_uid',uid).select('approved').single();
-    if (error) throw error;
-  }
 
   function dispose() {
     authSubscription?.unsubscribe();
@@ -239,7 +231,7 @@
   }
 
   root.CRepoSupabase = Object.freeze({
-    studioResources, khcgAccess, shareWithKhcg, revokeKhcg, approveKhcg,
+    studioResources, khcgAccess, shareWithKhcg, revokeKhcg,
     configured, init, user, signInWithPassword, resetPassword, updatePassword, signOut, load, save,
     scorePreferences, uploadScore, createScoreUrl, deleteScore, readRecoveredScore, listActiveScoreShares, replaceScoreShare, revokeScoreShare, dispose
   });

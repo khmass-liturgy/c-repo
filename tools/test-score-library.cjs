@@ -58,7 +58,7 @@ const context = vm.createContext({
   scheduleCloudSave() {stored.set('remote',JSON.stringify({state:context.state}));},
   cloudUser:loggedIn, scoreLibraryActiveShares:new Map(), khcgGrants:new Map(),
   scoreLibraryShareError:'', scoreLibraryShareStatusKey:'ready', scoreLibraryShareLoadingKey:'',
-  currentScoreShareStatusKey:()=> 'ready', refreshScoreLibraryShareStatus(){}, khcgMemberPanel:()=>'',
+  currentScoreShareStatusKey:()=> 'ready', refreshScoreLibraryShareStatus(){},
   showToast: message => messages.push(message),
   render() {},
   openConfirm: (message, callback) => { confirmCallback = callback; },
