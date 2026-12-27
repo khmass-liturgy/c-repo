@@ -17,6 +17,15 @@ button,a{display:inline-block;margin:8px 6px 0 0;padding:12px 16px;border:0;bord
 .sheet{margin-bottom:8px;background:#fff;position:relative}
 .sheet:empty::before{content:attr(aria-label) ' 준비 중…';position:absolute;inset:42% 0 auto;color:#6e5c49;text-align:center}
 #progress{position:sticky;top:0;z-index:1;padding:6px 14px;background:#171b1e;color:#e3be7a;font-size:14px;text-align:center}
+#library{max-width:850px;margin:auto;padding:12px 16px 32px}
+#library header{position:sticky;top:0;background:#101214;padding:6px 0 14px;border-bottom:1px solid #524637}
+#library h1{margin:0 0 8px;font-size:20px}
+#library input{box-sizing:border-box;width:100%;padding:10px;border:1px solid #77674f;border-radius:8px;background:#222529;color:#fff;font:inherit}
+#library article{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;border-bottom:1px solid #373431;overflow-wrap:anywhere}
+#library article div:last-child{flex:none;max-width:48%;text-align:right}
+#library small{display:block;color:#c4b69f}
+#library a{margin:3px;padding:8px 12px;font-size:14px}
+#library .part{background:#33383b;color:#f8e8c9}
 </style>
 </head>
 <body>
@@ -27,13 +36,75 @@ button,a{display:inline-block;margin:8px 6px 0 0;padding:12px 16px;border:0;bord
 <button onclick="location.reload()">다시 확인</button></main>
 <div id="progress" hidden></div>
 <div id="sheets" aria-label="공유받은 악보"></div>
+<section id="library" hidden>
+  <header><h1>교하성당 악보함 <small id="count" role="status"></small></h1>
+    <input type="search" id="search" aria-label="공유 악보 검색" placeholder="곡명, 작곡가, 편곡자 검색">
+  </header>
+  <div id="scores"></div>
+</section>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 <script src="supabase-config.js"></script>
 <script>
 const statusText=document.querySelector('#status'), box=document.querySelector('main');
 const loginLink=document.querySelector('#login');
-const id=new URLSearchParams(location.search).get('share');
+const params=new URLSearchParams(location.search);
+const id=params.get('share'), libraryMode=params.get('library')==='1';
+const library=document.querySelector('#library'), list=document.querySelector('#scores'), search=document.querySelector('#search');
+let stopLibrary=()=>{};
+function showLibrary(){
+  const ref=firebase.database().ref('gyoha-guitar/scores');
+  const current=generation;
+  function linkUrl(value){
+    if(!value)return null;
+    try{
+      const url=new URL(value);
+      return url.protocol==='https:'&&!url.username&&!url.password ? url : null;
+    }catch{return null;}
+  }
+  function render(scores){
+    const norm=value=>String(value||'').toLowerCase().replace(/\s+/g,'');
+    const rows=scores.filter(s=>norm([s.title,s.composer,s.arranger,s.type].join(' ')).includes(norm(search.value)));
+    document.querySelector('#count').textContent=rows.length+'곡 · 전체 '+scores.length+'곡';
+    list.replaceChildren();
+    if(!rows.length)list.textContent='표시할 악보가 없습니다.';
+    for(const score of rows){
+      const row=document.createElement('article'), info=document.createElement('div'), links=document.createElement('div');
+      const title=document.createElement('strong'), detail=document.createElement('small');
+      title.textContent=score.title||'제목 없음';
+      let source='';
+      function addLink(value,label,part=false){
+        const url=linkUrl(value);
+        if(!url)return;
+        if(!part)source=url.hostname==='drive.google.com'?'Google Drive':
+          url.origin===location.origin&&url.pathname==='/c-repo/khcg.html'?'악보자료실':url.hostname;
+        const a=document.createElement('a');
+        a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=label+' ↗';
+        if(part)a.className='part';
+        a.setAttribute('aria-label',title.textContent+' '+label);
+        links.appendChild(a);
+      }
+      addLink(score.scoreLink,'총보 보기');
+      for(const part of Object.values(score.parts||{}))addLink(part?.link,part?.name||'파트',true);
+      detail.textContent=[score.type||'합주',score.composer,source].filter(Boolean).join(' · ');
+      info.append(title,detail);row.append(info,links);
+      if(links.childElementCount)list.appendChild(row);
+    }
+  }
+  const listener=ref.on('value',snap=>{
+    if(current!==generation)return;
+    const rows=Object.values(snap.val()||{}).filter(s=>s&&!s.sample&&s.type!=='공지'&&
+      (linkUrl(s.scoreLink)||Object.values(s.parts||{}).some(p=>linkUrl(p?.link)))).sort((a,b)=>String(a.title).localeCompare(String(b.title),'ko',{numeric:true}));
+    search.oninput=()=>render(rows);
+    render(rows);box.hidden=true;library.hidden=false;
+  },()=>{
+    if(current!==generation)return;
+    clearViewer();
+    statusText.textContent='홈페이지에서 승인된 단원과 관리자만 악보함을 볼 수 있습니다.';
+    loginLink.hidden=false;
+  });
+  stopLibrary=()=>ref.off('value',listener);
+}
 const sheets=document.querySelector('#sheets'), progress=document.querySelector('#progress');
 const download=document.querySelector('#download');
 let objectUrl, generation=0, loading, rendering, observer, controller;
@@ -43,6 +114,9 @@ function release(slot){
 }
 function clearViewer(){
   generation++;
+  stopLibrary();stopLibrary=()=>{};
+  library.hidden=true;list.replaceChildren();search.oninput=null;search.value='';
+  document.querySelector('#count').textContent='';
   controller?.abort();
   observer?.disconnect();
   rendering?.cancel();
@@ -145,6 +219,7 @@ async function view(user){
   }
   try {
     statusText.textContent='단원 로그인을 확인하고 있습니다…';
+    if(libraryMode)return showLibrary();
     controller=new AbortController();
     const token=await user.getIdToken();
     if(current!==generation)return;
@@ -178,15 +253,24 @@ async function view(user){
 }
 window.addEventListener('pagehide',clearViewer);
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
-if(!/^[a-f0-9-]{36}$/.test(id||'')) statusText.textContent='올바른 악보 링크를 열어주세요.';
+if(!libraryMode&&!/^[a-f0-9-]{36}$/.test(id||'')) statusText.textContent='올바른 악보 링크를 열어주세요.';
 else try {
   firebase.initializeApp({
     apiKey: "AIzaSyDzkdnSQqFNG9vG54CAaT8xTi6pJxl8mOQ",
     authDomain: "khmasscg.firebaseapp.com",
+    databaseURL: "https://khmasscg-default-rtdb.firebaseio.com",
     projectId: "khmasscg",
     appId: "1:618708075654:web:fe60dda22f97a878df3d07"
   });
-  firebase.auth().onAuthStateChanged(user=>view(user));
+  function connect(){firebase.auth().onAuthStateChanged(user=>view(user));}
+  if(libraryMode){
+    document.title='교하성당 악보함 · 악보자료실';
+    const sdk=document.createElement('script');
+    sdk.src='https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js';
+    sdk.onload=connect;
+    sdk.onerror=()=>{statusText.textContent='악보함을 불러오지 못했습니다. 다시 시도해 주세요.';};
+    document.head.appendChild(sdk);
+  }else connect();
 } catch {statusText.textContent='KHCG에 연결할 수 없습니다. 다시 시도해주세요.';}
 </script>
 </body></html>
