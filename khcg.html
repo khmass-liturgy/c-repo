@@ -11,14 +11,22 @@ body{background:#101214;color:#efeae1;font:16px/1.75 system-ui,sans-serif;margin
 main{max-width:440px;margin:12vh auto;padding:24px;overflow-wrap:anywhere}
 h1{font-size:24px;color:#e3be7a}
 button,a{display:inline-block;margin:8px 6px 0 0;padding:12px 16px;border:0;border-radius:6px;background:#e3be7a;color:#191813;font:inherit;text-decoration:none;cursor:pointer}
-[hidden]{display:none}iframe,img{display:block;width:100%;border:0}iframe{height:100dvh}
+[hidden]{display:none!important}
+#sheets{max-width:1140px;margin:0 auto}
+#sheets img,canvas{display:block;width:100%;height:auto}
+.sheet{margin-bottom:8px;background:#fff;position:relative}
+.sheet:empty::before{content:attr(aria-label) ' 준비 중…';position:absolute;inset:42% 0 auto;color:#6e5c49;text-align:center}
+#progress{position:sticky;top:0;z-index:1;padding:6px 14px;background:#171b1e;color:#e3be7a;font-size:14px;text-align:center}
 </style>
 </head>
 <body>
 <main><h1>KHCG 공유 악보</h1>
 <p id="status" role="status">단원 로그인을 확인하고 있습니다…</p>
 <a id="login" hidden href="../khcg/" target="_blank" rel="noopener">KHCG 단원 로그인</a>
+<a id="download" hidden download="KHCG.pdf">PDF 저장</a>
 <button onclick="location.reload()">다시 확인</button></main>
+<div id="progress" hidden></div>
+<div id="sheets" aria-label="공유받은 악보"></div>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 <script src="supabase-config.js"></script>
@@ -26,14 +34,106 @@ button,a{display:inline-block;margin:8px 6px 0 0;padding:12px 16px;border:0;bord
 const statusText=document.querySelector('#status'), box=document.querySelector('main');
 const loginLink=document.querySelector('#login');
 const id=new URLSearchParams(location.search).get('share');
-let objectUrl, generation=0;
+const sheets=document.querySelector('#sheets'), progress=document.querySelector('#progress');
+const download=document.querySelector('#download');
+let objectUrl, generation=0, loading, rendering, observer, controller;
+function release(slot){
+  const canvas=slot.querySelector('canvas');
+  if(canvas){canvas.width=0;canvas.remove();}
+}
 function clearViewer(){
   generation++;
-  document.querySelector('iframe,img')?.remove();
+  controller?.abort();
+  observer?.disconnect();
+  rendering?.cancel();
+  loading?.destroy().catch(()=>{});
+  controller=observer=rendering=loading=null;
+  sheets.querySelectorAll('.sheet').forEach(release);
+  sheets.replaceChildren();
+  progress.hidden=download.hidden=true;
+  download.removeAttribute('href');
   if(objectUrl)URL.revokeObjectURL(objectUrl);
   objectUrl=null;
   box.hidden=false;
   loginLink.hidden=true;
+}
+async function showPdf(file,current){
+  statusText.textContent='악보를 화면에 맞추고 있습니다…';
+  function failed(){
+    if(current!==generation)return;
+    clearViewer();
+    statusText.textContent='PDF를 화면에 표시하지 못했습니다. 다시 시도하거나 PDF를 저장해 주세요.';
+    download.href=objectUrl=URL.createObjectURL(file);
+    download.hidden=false;
+  }
+  try{
+    // Stream pages to canvases without invoking a mobile browser's PDF plug-in.
+    const base=new URL('./vendor/pdfjs-6.5.438/',location.href).href;
+    const [pdfjs,data]=await Promise.all([import(base+'pdf.min.js'),file.arrayBuffer()]);
+    if(current!==generation)return;
+    pdfjs.GlobalWorkerOptions.workerSrc=base+'pdf.worker.min.js';
+    loading=pdfjs.getDocument({data, isEvalSupported:false,
+      standardFontDataUrl:base+'standard_fonts/', wasmUrl:base+'wasm/', iccUrl:base+'iccs/',
+      cMapUrl:'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/cmaps/',cMapPacked:true});
+    const pdf=await loading.promise;
+    if(current!==generation)return;
+    const first=await pdf.getPage(1);
+    if(current!==generation)return;
+    const size=first.getViewport({scale:1});
+    const near=new Set();
+    let busy=false;
+    async function paint(){
+      if(busy || current!==generation)return;
+      busy=true;
+      try{
+        while(current===generation){
+          const slot=Array.from(near).find(node=>!node.firstChild);
+          if(!slot)break;
+          const page=await pdf.getPage(Number(slot.dataset.page));
+          if(current!==generation)return;
+          if(!near.has(slot)){page.cleanup();continue;}
+          const {width,height}=page.getViewport({scale:1});
+          slot.style.aspectRatio=width+' / '+height;
+          const pixels=Math.max(1200,slot.clientWidth*Math.min(3,devicePixelRatio||1));
+          const scale=Math.min(pixels/width,4096/Math.max(width,height),Math.sqrt(5000000/(width*height)));
+          const viewport=page.getViewport({scale});
+          const canvas=document.createElement('canvas');
+          canvas.width=Math.ceil(viewport.width);
+          canvas.height=Math.ceil(viewport.height);
+          rendering=page.render({canvas,viewport});
+          await rendering.promise;
+          if(current!==generation)return;
+          rendering=null;
+          if(near.has(slot))slot.appendChild(canvas);
+          else canvas.width=0;
+          page.cleanup();
+        }
+      }catch{failed();}
+      finally{busy=false;}
+    }
+    observer=new IntersectionObserver(entries=>{
+      if(current!==generation)return;
+      for(const {target,isIntersecting} of entries){
+        if(isIntersecting)near.add(target);
+        else{near.delete(target);release(target);}
+      }
+      paint();
+    },{rootMargin:'250px 0px'});
+    for(let n=1;n<=pdf.numPages;n++){
+      const slot=document.createElement('div');
+      slot.className='sheet';
+      slot.dataset.page=n;
+      slot.setAttribute('role','img');
+      slot.setAttribute('aria-label',n+'쪽');
+      slot.style.aspectRatio=size.width+' / '+size.height;
+      sheets.appendChild(slot);
+      observer.observe(slot);
+    }
+    box.hidden=true;
+    progress.textContent='교하성당 클래식기타반  ·  총 '+pdf.numPages+'쪽';
+    progress.hidden=false;
+    window.scrollTo(0,0);
+  }catch{failed();}
 }
 async function view(user){
   clearViewer();
@@ -44,10 +144,12 @@ async function view(user){
     return;
   }
   try {
+    statusText.textContent='단원 로그인을 확인하고 있습니다…';
+    controller=new AbortController();
     const token=await user.getIdToken();
     if(current!==generation)return;
     const response=await fetch(window.C_REPO_SUPABASE.url+'/functions/v1/khcg-score?share='+encodeURIComponent(id),{
-      method:'GET',headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error'
+      method:'GET',headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:controller.signal
     });
     if(current!==generation)return;
     if(response.status===401||response.status===403){
@@ -59,15 +161,19 @@ async function view(user){
     }
     if(response.status===404){statusText.textContent='공유가 중단되었거나 유효하지 않은 링크입니다.';return;}
     if(!response.ok)throw new Error();
+    statusText.textContent='악보를 불러오고 있습니다…';
     const file=await response.blob();
     if(current!==generation)return;
-    if(!['application/pdf','image/png','image/jpeg','image/webp'].includes(file.type))throw new Error();
+    const type=file.type.split(';')[0];
+    if(type==='application/pdf')return showPdf(file,current);
+    if(!['image/png','image/jpeg','image/webp'].includes(type))throw new Error();
     objectUrl=URL.createObjectURL(file);
-    const viewer=document.createElement(file.type==='application/pdf'?'iframe':'img');
-    viewer.title='공유받은 악보';
+    const viewer=document.createElement('img');
+    viewer.alt='공유받은 악보';
+    viewer.onerror=()=>{if(current===generation){clearViewer();statusText.textContent='이미지를 표시하지 못했습니다. 다시 시도해 주세요.';}};
     viewer.src=objectUrl;
     box.hidden=true;
-    document.body.appendChild(viewer);
+    sheets.appendChild(viewer);
   } catch { if(current===generation)statusText.textContent='열람 권한을 확인하지 못했습니다. KHCG 로그인 상태를 확인해주세요.'; }
 }
 window.addEventListener('pagehide',clearViewer);
