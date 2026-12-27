@@ -654,6 +654,13 @@ html.score-request-loading .direct-score-loading { display:flex; }
 .score-library-search input::placeholder { color:var(--muted); font-size:13px; }
 .score-library-search output { color:var(--gold2); font-size:13px; }
 .score-library-search .btn-ghost { font-size:13px; padding:6px 10px; }
+.library-sorts { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px 16px; margin-bottom:14px; }
+.library-sort { display:flex; align-items:center; gap:6px; font-size:13px; }
+.library-sort label { color:var(--muted); min-width:4em; }
+.library-sort select,.library-sort button { min-height:34px; border-radius:5px; font:inherit; cursor:pointer; }
+.library-sort select { width:125px; padding:4px 6px; border:1px solid var(--border); color:var(--cream); background:#101418; }
+.library-sort button { min-width:86px; padding:4px 8px; border:1px solid #645335; color:var(--gold2); background:#221f19; }
+.library-sort button:hover,.library-sort select:hover { border-color:var(--gold); }
 .score-library-notice { margin:0 0 12px; font-size:13px; line-height:1.5; color:var(--muted); }
 .score-library-topline h2 { margin:0; font:600 25px 'Noto Serif KR',serif; color:var(--cream); }
 .score-library-topline p { margin:5px 0 0; color:var(--muted); font-size:13px; line-height:1.6; }
@@ -691,6 +698,8 @@ html.score-request-loading .direct-score-loading { display:flex; }
 }
 @media (max-width:700px) {
   .score-library-topline { align-items:flex-start; flex-direction:column; }
+  .library-sort { width:100%; }
+  .library-sort select { flex:1; min-width:0; }
   .score-library-layout { grid-template-columns:minmax(0,1fr); }
   .score-library-categories { flex-direction:row; overflow-x:auto; }
   .score-library-category { width:auto; flex:0 0 auto; white-space:nowrap; }
@@ -1482,6 +1491,29 @@ html.studio-locked #cloudModal .modal-title { color:var(--gold); font-size:25px;
       </label>
       <output id="scoreLibraryCount" for="scoreLibrarySearch" aria-live="polite"></output>
       <button type="button" class="btn-ghost" id="scoreLibraryClear" hidden onclick="clearScoreLibrarySearch()">검색 지우기</button>
+    </div>
+    <div class="library-sorts">
+      <div class="library-sort">
+        <label for="libraryCategorySort">카테고리</label>
+        <select id="libraryCategorySort" aria-label="카테고리 정렬 기준" onchange="changeLibrarySort('Category',this.value)">
+          <option value="name">이름</option>
+          <option value="count">악보 수</option>
+          <option value="created">생성일</option>
+          <option value="latest">최근 악보 등록일</option>
+        </select>
+        <button type="button" id="libraryCategoryDirection" onclick="changeLibrarySort('Category')">↑ 오름차순</button>
+      </div>
+      <div class="library-sort">
+        <label for="libraryFileSort">악보</label>
+        <select id="libraryFileSort" aria-label="악보 정렬 기준" onchange="changeLibrarySort('File',this.value)">
+          <option value="uploaded">등록일</option>
+          <option value="title">곡명</option>
+          <option value="filename">파일명</option>
+          <option value="size">파일 크기</option>
+          <option value="category">카테고리명</option>
+        </select>
+        <button type="button" id="libraryFileDirection" onclick="changeLibrarySort('File')">↓ 최신순</button>
+      </div>
     </div>
     <div id="scoreLibraryContainer"></div>
   </div>
@@ -3069,6 +3101,51 @@ function scoreLibraryMatcher(query) {
   };
 }
 
+function librarySortSettings(group) {
+  const saved=state.scoreLibrary.sort?.[group];
+  const category=group==='Category';
+  const fields=category?['name','count','created','latest']:['uploaded','title','filename','size','category'];
+  return {
+    field:fields.includes(saved?.field)?saved.field:fields[0],
+    descending:typeof saved?.descending==='boolean'?saved.descending:!category
+  };
+}
+
+function changeLibrarySort(group,field) {
+  if(!cloudUser)return;
+  const order=librarySortSettings(group);
+  if(field) {
+    order.field=field;
+    order.descending=['count','created','latest','uploaded','size'].includes(field);
+  } else order.descending=!order.descending;
+  state.scoreLibrary.sort={...state.scoreLibrary.sort,[group]:order};
+  saveAll();
+  renderScoreLibrary();
+}
+
+function sortLibraryItems(items,group,fields,label) {
+  const {field,descending}=librarySortSettings(group);
+  const select=document.getElementById('library'+group+'Sort');
+  const button=document.getElementById('library'+group+'Direction');
+  select.value=field;
+  const byTime=['created','latest','uploaded'].includes(field);
+  const ascendingLabel=byTime?'오래된순':'오름차순';
+  const descendingLabel=byTime?'최신순':'내림차순';
+  button.textContent=descending?'↓ '+descendingLabel:'↑ '+ascendingLabel;
+  button.title=(group==='Category'?'카테고리':'악보')+'를 '+(descending?ascendingLabel:descendingLabel)+'으로 전환';
+  const collator=new Intl.Collator('ko-KR',{numeric:true,sensitivity:'base'});
+  // Sort copies so changes to the view never alter the original file or category order.
+  const rows=items.map(item=>({item,value:fields[field](item)}));
+  const missing=v=>v==null||v===''||Number.isNaN(v);
+  rows.sort((a,b)=>{
+    const left=missing(a.value),right=missing(b.value);
+    if(left!==right)return left?1:-1;
+    const difference=left?0:typeof a.value==='number'?a.value-b.value:collator.compare(a.value,b.value);
+    return difference*(descending?-1:1)||collator.compare(label(a.item),label(b.item));
+  });
+  return rows.map(row=>row.item);
+}
+
 function renderScoreLibrary() {
   const container=document.getElementById('scoreLibraryContainer');
   if(!container||!cloudUser)return;
@@ -3077,25 +3154,38 @@ function renderScoreLibrary() {
   const query=document.getElementById('scoreLibrarySearch').value.trim();
   const matches=scoreLibraryMatcher(query);
   const categoryNames=new Map(categories.map(c=>[c.id,c.name]));
-  const displayedCategories=categories, displayedFiles=query?files.filter(file=>matches(file,categoryNames.get(file.categoryId))):files;
+  const displayedFiles=query?files.filter(file=>matches(file,categoryNames.get(file.categoryId))):files;
+  const counts=new Map(),latest=new Map();
+  for(const file of displayedFiles) {
+    const id=file.categoryId, date=Date.parse(file.uploadedAt);
+    counts.set(id,(counts.get(id)||0)+1);
+    if(date>(latest.get(id)??-Infinity))latest.set(id,date);
+  }
+  const displayedCategories=sortLibraryItems(categories,'Category',{
+    name:c=>c.name, count:c=>counts.get(c.id)||0, created:c=>Date.parse(c.createdAt), latest:c=>latest.get(c.id)
+  },c=>c.name);
   if(scoreLibrarySelectedCategoryId!=='all'&&!displayedCategories.some(category=>category.id===scoreLibrarySelectedCategoryId))
     scoreLibrarySelectedCategoryId='all';
   const selected=displayedCategories.find(category=>category.id===scoreLibrarySelectedCategoryId)||null;
-  const counts=new Map(displayedCategories.map(category=>[category.id,displayedFiles.filter(file=>file.categoryId===category.id).length]));
   const categoryButtons=[`<button class="score-library-category${scoreLibrarySelectedCategoryId==='all'?' active':''}" type="button" data-library-category="all">전체 자료 <span>${displayedFiles.length}</span></button>`,
     ...displayedCategories.map(category=>`<button class="score-library-category${selected?.id===category.id?' active':''}" type="button" data-library-category="${practiceEscape(category.id)}">${practiceEscape(category.name)} <span>${counts.get(category.id)||0}</span></button>`)].join('');
-  const visibleFiles=displayedFiles.filter(file=>scoreLibrarySelectedCategoryId==='all'||file.categoryId===scoreLibrarySelectedCategoryId)
-    .sort((a,b)=>String(b.uploadedAt||'').localeCompare(String(a.uploadedAt||'')));
+  const title=file=>file.title||file.fileName||'';
+  const visibleFiles=sortLibraryItems(displayedFiles.filter(file=>!selected||file.categoryId===selected.id),'File',{
+    uploaded:f=>Date.parse(f.uploadedAt), title, filename:f=>f.fileName,
+    size:f=>f.size==null?null:Number(f.size), category:f=>categoryNames.get(f.categoryId)
+  },title);
   document.getElementById('scoreLibraryCount').textContent=(query?'검색 결과 ':'')+visibleFiles.length+'개';
   document.getElementById('scoreLibraryClear').hidden=!query;
   const shareStatusKey=currentScoreShareStatusKey();
   const shareStatusReady=!scoreLibraryShareError&&scoreLibraryShareStatusKey===shareStatusKey;
   const shareStatusPending=scoreLibraryShareLoadingKey===shareStatusKey;
+  const uploadTime=new Intl.DateTimeFormat('ko-KR',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const fileRows=visibleFiles.map(file=>{
     const category=categories.find(item=>item.id===file.categoryId);
-    const categoryOptions=categories.filter(item=>item.id!==file.categoryId)
+    const categoryOptions=displayedCategories.filter(item=>item.id!==file.categoryId)
       .map(item=>`<option value="${practiceEscape(item.id)}">${practiceEscape(item.name)}</option>`).join('');
-    const date=file.uploadedAt?new Date(file.uploadedAt).toLocaleDateString('ko-KR'):'날짜 정보 없음';
+    const timestamp=Date.parse(file.uploadedAt);
+    const date=Number.isFinite(timestamp)?uploadTime.format(timestamp):'날짜 정보 없음';
     const activeShare=scoreLibraryActiveShares.get(file.path);
     const shareActions=khcgScorePickerMode?'':!cloudUser
       ?'<button class="score-share-button" type="button" disabled>🔒 로그인 후 링크 생성</button>'
@@ -3137,6 +3227,11 @@ function renderScoreLibrary() {
   container.innerHTML=`
     ${scoreLibraryShareError?'<button class="btn-ghost" data-share-refresh>공유 상태 다시 확인</button>':shareStatusReady&&!khcgScorePickerMode?'<p class="score-library-notice">KHCG 공유 악보는 홈페이지에서 승인된 단원과 관리자만 볼 수 있습니다. 단원 승인은 KHCG 홈페이지에서 관리하세요.</p>':''}
     <div class="score-library-layout"><nav class="score-library-categories" aria-label="악보 카테고리">${categoryButtons}</nav><section class="score-library-panel">${mainContent}</section></div>`;
+  const activeCategory=container.querySelector('.score-library-category.active');
+  if(activeCategory && activeCategory.parentElement.scrollWidth>activeCategory.parentElement.clientWidth) {
+    const nav=activeCategory.parentElement;
+    nav.scrollLeft=activeCategory.getBoundingClientRect().left-nav.getBoundingClientRect().left-(nav.clientWidth-activeCategory.offsetWidth)/2;
+  }
   container.querySelectorAll('[data-library-category]').forEach(button=>button.addEventListener('click',()=>{
     scoreLibrarySelectedCategoryId=button.dataset.libraryCategory; renderScoreLibrary();
   }));

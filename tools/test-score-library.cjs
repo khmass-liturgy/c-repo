@@ -28,6 +28,7 @@ const elements = {
   scoreLibraryContainer: container,
   scoreLibrarySearch: { value:'', focus() {} },
   scoreLibraryCount: {}, scoreLibraryClear: {},
+  libraryCategorySort: {}, libraryCategoryDirection: {}, libraryFileSort: {}, libraryFileDirection: {},
   scoreLibraryCategoryName: categoryName,
   scoreLibraryCategoryModal: categoryModal,
   scoreLibraryCategoryModalTitle: { textContent: '' },
@@ -74,6 +75,7 @@ const context = vm.createContext({
 vm.runInContext([
   'practiceEscape', 'ensureScoreLibrary', 'newScoreObjectId', 'newScoreObjectPath', 'saveAll', 'formatScoreFileSize',
   'scoreLibraryMatcher', 'clearScoreLibrarySearch', 'renderScoreLibrary', 'openScoreLibraryCategoryModal', 'closeScoreLibraryCategoryModal',
+  'librarySortSettings', 'changeLibrarySort', 'sortLibraryItems',
   'saveScoreLibraryCategory', 'deleteScoreLibraryCategory', 'moveScoreLibraryFile',
   'handleScoreLibraryUpload', 'deleteScoreLibraryFile', 'getPieceData', 'setScoreEditorState',
   'populateScoreLibraryPicker', 'scorePathIsArchived', 'scorePathIsReferenced',
@@ -215,6 +217,52 @@ async function main() {
   await run('removeEditingScore()');
   assert.equal(run("state.pieces['테스트곡'].scoreStoragePath"), undefined);
   assert.equal(deleted.length, 1, 'Unlinking a library score never deletes the stored file');
+  const library=context.state.scoreLibrary;
+  library.categories=[
+    {id:'b',name:'나',createdAt:'2025-01-01'}, {id:'a10',name:'가10',createdAt:'2026-03-01'},
+    {id:'a2',name:'가2',createdAt:'2026-01-01'}, {id:'old',name:'다'}
+  ];
+  library.files=[
+    {id:'1',categoryId:'a10',title:'곡10',fileName:'a.pdf',uploadedAt:'2026-04-01',size:30,path:'1'},
+    {id:'2',categoryId:'a2',title:'곡2',fileName:'c.pdf',uploadedAt:'2026-02-01',size:50,path:'2'},
+    {id:'3',categoryId:'a2',title:'왈츠',fileName:'b.pdf',uploadedAt:'2026-03-01',size:10,path:'3'}
+  ];
+  run("scoreLibrarySelectedCategoryId='all'; renderScoreLibrary()");
+  const before=JSON.stringify([library.categories,library.files]);
+  const order=attr=>Array.from(container.innerHTML.matchAll(new RegExp('data-library-'+attr+'="([^"]+)"','g')),m=>m[1]);
+  const check=(group,field,expected,reverse)=>{
+    const attr=group==='Category'?'category':'open';
+    context.changeLibrarySort(group,field);
+    assert.deepEqual(order(attr),expected,field);
+    context.changeLibrarySort(group);
+    assert.deepEqual(order(attr),reverse,field+' reversed');
+  };
+  check('Category','name',['all','a2','a10','b','old'],['all','old','b','a10','a2']);
+  check('Category','count',['all','a2','a10','b','old'],['all','b','old','a10','a2']);
+  check('Category','created',['all','a10','a2','b','old'],['all','b','a2','a10','old']);
+  check('Category','latest',['all','a10','a2','b','old'],['all','a2','a10','b','old']);
+  check('File','title',['2','1','3'],['3','1','2']);
+  check('File','filename',['1','3','2'],['2','3','1']);
+  check('File','size',['2','1','3'],['3','1','2']);
+  check('File','category',['2','3','1'],['1','2','3']);
+  check('File','uploaded',['1','3','2'],['2','3','1']);
+  assert.equal(elements.libraryFileDirection.textContent,'↑ 오래된순');
+  run("scoreLibrarySelectedCategoryId='a2'; renderScoreLibrary()");
+  assert.deepEqual(order('open'),['2','3']);
+  context.changeLibrarySort('File');
+  assert.equal(elements.libraryFileDirection.textContent,'↓ 최신순');
+  assert.deepEqual(order('open'),['3','2']);
+  context.changeLibrarySort('File');
+  run("scoreLibrarySelectedCategoryId='all'");
+  elements.scoreLibrarySearch.value='곡';
+  run('renderScoreLibrary()');
+  assert.deepEqual(order('open'),['2','1']);
+  run("scoreLibrarySelectedCategoryId='a2'; renderScoreLibrary()");
+  assert.deepEqual(order('open'),['2']);
+  assert.equal(JSON.stringify([library.categories,library.files]),before);
+  assert.deepEqual(JSON.parse(stored.get('remote')).state.scoreLibrary.sort,{
+    Category:{field:'latest',descending:false},File:{field:'uploaded',descending:false}
+  });
   console.log('SCORE_LIBRARY_TEST_OK: category CRUD, upload, organization, authentication, and persistence');
 }
 
