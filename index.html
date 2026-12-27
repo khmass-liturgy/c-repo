@@ -675,6 +675,9 @@ html.score-request-loading .direct-score-loading { display:flex; }
 .score-library-actions { display:flex; gap:7px; flex-wrap:wrap; }
 .score-library-upload { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:14px 0; }
 .score-library-upload .score-file-meta { flex:1; min-width:180px; }
+.score-library-upload input:disabled + label { opacity:.55; cursor:wait; }
+.library-upload-result { color:var(--gold2); font-size:14px; line-height:1.6; margin-bottom:12px; overflow-wrap:anywhere; white-space:pre-line; }
+.score-library-item.just-uploaded { border-color:var(--gold); scroll-margin:90px; }
 .score-library-list { display:flex; flex-direction:column; gap:8px; }
 .score-library-item { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; padding:12px; border:1px solid #30373d; border-radius:7px; background:#151a1e; }
 .score-library-item-title { color:var(--cream); font-size:16px; font-weight:600; line-height:1.45; word-break:keep-all; overflow-wrap:anywhere; }
@@ -1598,7 +1601,7 @@ html.studio-locked #cloudModal .modal-title { color:var(--gold); font-size:25px;
         <button class="score-file-delete" id="scoreFileDeleteBtn" type="button" style="display:none" onclick="removeEditingScore()">파일 삭제</button>
         <span class="score-file-meta" id="scoreFileMeta">Supabase 계정에 로그인하면 PDF 또는 이미지 악보를 저장할 수 있습니다.</span>
       </div>
-      <div class="score-hint">비공개 저장 · PDF/JPG/PNG/WebP · 파일당 최대 20MB</div>
+      <div class="score-hint">비공개 저장 · PDF/JPG/PNG/WebP · 파일당 최대 50MB</div>
       <div class="score-library-import-row">
         <label for="pieceScoreLibrarySelect">악보 자료실에서 불러오기</label>
         <select class="form-select" id="pieceScoreLibrarySelect" aria-label="악보 자료실에서 악보 불러오기"></select>
@@ -1978,6 +1981,7 @@ let metronomeRunning=false, metronomeTimerId=null, metronomeBeatIndex=0, metrono
 let tunerRunning=false, tunerStream=null, tunerAudioContext=null, tunerAnalyser=null, tunerInputGain=null, tunerFrameId=null, tunerLastSampleAt=0;
 let performanceTimerRunning=false, performanceTimerElapsedMs=0, performanceTimerStartedAt=0, performanceTimerId=null;
 let scoreLibrarySelectedCategoryId='all';
+let libraryUpload=null;
 let editingScoreLibraryCategoryId=null;
 let scoreLibraryShareStatusKey='';
 let scoreLibraryShareLoadingKey='';
@@ -3212,7 +3216,8 @@ function renderScoreLibrary() {
         :activeShare
           ?`<span class="score-share-status">🔗 링크 사용 중</span><button class="score-share-button" type="button" title="이전 링크를 폐기하고 새 링크를 만듭니다" data-share-create="${practiceEscape(file.id)}">링크 재발급</button><button class="score-share-button score-share-revoke" type="button" data-share-revoke="${practiceEscape(file.id)}">폐기</button>`
           :`<button class="score-share-button" type="button" data-share-create="${practiceEscape(file.id)}">비공개 링크 만들기</button>`;
-    return `<article class="score-library-item">
+    const justUploaded=libraryUpload?.saved && libraryUpload.ids.has(file.id);
+    return `<article class="score-library-item${justUploaded?' just-uploaded':''}">
       <div><div class="score-library-item-title">${practiceEscape(file.title||file.fileName||'이름 없는 악보')}</div>
         <div class="score-library-item-meta">${practiceEscape(category?.name||'카테고리 없음')} · ${practiceEscape(file.fileName||'')} · ${formatScoreFileSize(file.size)} · ${practiceEscape(date)}</div></div>
       <div class="score-library-item-actions">
@@ -3238,12 +3243,15 @@ function renderScoreLibrary() {
     <div class="score-library-upload">
       <input class="score-file-input" id="scoreLibraryFileInput" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple>
       <label class="score-file-label" for="scoreLibraryFileInput">＋ 이 카테고리에 악보 올리기 (여러 파일 선택 가능)</label>
-      <span class="score-file-meta" id="scoreLibraryUploadStatus">PDF·이미지 파일을 한 번에 여러 개 선택할 수 있습니다. (파일당 최대 20MB)</span>
+      <span class="score-file-meta">PDF·JPG·PNG·WebP · 파일당 최대 50MB</span>
     </div>
-    ${list}`:list;
+    `:'';
   container.innerHTML=`
     ${scoreLibraryShareError?'<button class="btn-ghost" data-share-refresh>공유 상태 다시 확인</button>':shareStatusReady&&!khcgScorePickerMode?'<p class="score-library-notice">KHCG 공유 악보는 홈페이지에서 승인된 단원과 관리자만 볼 수 있습니다. 단원 승인은 KHCG 홈페이지에서 관리하세요.</p>':''}
-    <div class="score-library-layout"><nav class="score-library-categories" aria-label="악보 카테고리">${categoryButtons}</nav><section class="score-library-panel">${mainContent}</section></div>`;
+    <div class="score-library-layout"><nav class="score-library-categories" aria-label="악보 카테고리">${categoryButtons}</nav><section class="score-library-panel">${mainContent}
+      <div class="library-upload-result" role="status" id="scoreLibraryUploadStatus" hidden></div>
+      <button type="button" class="btn-ghost" id="libraryUploadRetry" onclick="saveLibraryUpload()" hidden>목록 저장 다시 시도</button>
+      ${list}</section></div>`;
   const activeCategory=container.querySelector('.score-library-category.active');
   if(activeCategory && activeCategory.parentElement.scrollWidth>activeCategory.parentElement.clientWidth) {
     const nav=activeCategory.parentElement;
@@ -3256,6 +3264,7 @@ function renderScoreLibrary() {
   container.querySelector('[data-library-action="delete-category"]')?.addEventListener('click',()=>deleteScoreLibraryCategory(selected?.id));
   const uploadInput=document.getElementById('scoreLibraryFileInput');
   if(uploadInput)uploadInput.onchange=handleScoreLibraryUpload;
+  updateLibraryUploadStatus();
   container.querySelectorAll('[data-library-open]').forEach(button=>button.addEventListener('click',()=>{
     const file=library.files.find(item=>item.id===button.dataset.libraryOpen);
     if(file)openStoredScore(file.path,file.fileName,file.mimeType,file.title);
@@ -3337,6 +3346,9 @@ function saveScoreLibraryCategory() {
 }
 
 function deleteScoreLibraryCategory(categoryId) {
+  if(libraryUpload?.busy && libraryUpload.categoryId===categoryId) {
+    showToast('악보 업로드가 끝난 후 다시 시도해주세요'); return;
+  }
   const category=state.scoreLibrary.categories.find(item=>item.id===categoryId);
   if(!category)return;
   if(state.scoreLibrary.files.some(file=>file.categoryId===categoryId)) {
@@ -3354,38 +3366,80 @@ function moveScoreLibraryFile(fileId,categoryId) {
   file.categoryId=categoryId; saveAll(); renderScoreLibrary(); showToast('악보를 다른 카테고리로 옮겼습니다');
 }
 
-function handleScoreLibraryUpload(event) {
+function updateLibraryUploadStatus() {
+  const status=document.getElementById('scoreLibraryUploadStatus');
+  const input=document.getElementById('scoreLibraryFileInput');
+  const retry=document.getElementById('libraryUploadRetry');
+  const batch=libraryUpload;
+  if(input)input.disabled=!!(batch?.busy||batch?.retry);
+  if(retry)retry.hidden=!batch?.retry;
+  if(!status)return;
+  status.hidden=!batch || (!batch.busy&&!batch.retry&&batch.categoryId!==scoreLibrarySelectedCategoryId);
+  status.textContent=batch?[batch.message,...batch.failures].join('\n'):'';
+}
+
+async function saveLibraryUpload() {
+  const batch=libraryUpload;
+  if(!batch?.retry||batch.busy||!cloudUser)return;
+  batch.busy=true;
+  batch.retry=false;
+  batch.message='파일 전송 완료 · 자료실 목록 저장 중…';
+  updateLibraryUploadStatus();
+  saveAll();
+  const ok=await flushChanges();
+  if(!cloudUser)return;
+  batch.busy=false;
+  if(!ok) {
+    batch.retry=true;
+    batch.message='자료실 목록 저장 실패 · 창을 닫지 말고 연결 후 목록 저장을 다시 시도해주세요.';
+  } else {
+    batch.saved=true;
+    batch.message=`${batch.ids.size}개 파일 저장 완료`+(batch.failures.length?`, ${batch.failures.length}개 실패`:'');
+    scoreLibrarySelectedCategoryId=batch.categoryId;
+    document.getElementById('scoreLibrarySearch').value='';
+  }
+  renderScoreLibrary();
+  if(ok && !batch.failures.length)
+    document.getElementById('scoreLibraryContainer').querySelector('.just-uploaded')?.scrollIntoView({block:'nearest'});
+  showToast(batch.message);
+}
+
+async function handleScoreLibraryUpload(event) {
   const files=Array.from(event.target.files||[]); event.target.value='';
   const categoryId=scoreLibrarySelectedCategoryId;
-  if(!files.length)return;
+  if(!files.length||libraryUpload?.busy||libraryUpload?.retry)return;
   const user=CRepoSupabase.user();
-  if(!user){showToast('악보 자료실에 올리려면 Supabase 계정에 로그인해주세요');return;}
+  if(!user||user.id!==cloudUser?.id){showToast('악보 자료실에 올리려면 Supabase 계정에 로그인해주세요');return;}
+  if(!state.scoreLibrary.categories.some(c=>c.id===categoryId))return;
   const allowed=['application/pdf','image/jpeg','image/png','image/webp'];
-  const status=document.getElementById('scoreLibraryUploadStatus');
-  let uploadedCount=0;
-  const failures=[];
-  return (async()=>{
-    for(let index=0;index<files.length;index++) {
-      const file=files[index];
-      if(status)status.textContent=`파일 업로드 중 (${index+1}/${files.length}): ${file.name}`;
-      if(!allowed.includes(file.type)){failures.push(`${file.name}: 지원하지 않는 형식`);continue;}
-      if(file.size>20*1024*1024){failures.push(`${file.name}: 20MB 초과`);continue;}
-      try {
-        const path=newScoreObjectPath(user.id,'library',file.type);
-        await CRepoSupabase.uploadScore(path,file);
-        const title=file.name.replace(/\.[^.]+$/,'').trim()||file.name;
-        state.scoreLibrary.files.push({id:`scorefile_${newScoreObjectId()}`,categoryId,title,fileName:file.name,
-          mimeType:file.type,size:file.size,path,uploadedAt:new Date().toISOString()});
-        uploadedCount++;
-      } catch(error) {
-        failures.push(`${file.name}: ${error.message||'업로드 실패'}`);
-      }
+  const batch=libraryUpload={categoryId,busy:true,ids:new Set(),failures:[]};
+  for(const [index,file] of files.entries()) {
+    batch.message=`파일 업로드 중 (${index+1}/${files.length}) · ${file.name}`;
+    updateLibraryUploadStatus();
+    if(!allowed.includes(file.type)){batch.failures.push(`${file.name} · 지원하지 않는 형식`);continue;}
+    if(file.size>50*1024*1024){batch.failures.push(`${file.name} · 50MB 초과`);continue;}
+    if(!file.size){batch.failures.push(`${file.name} · 빈 파일`);continue;}
+    try {
+      const path=newScoreObjectPath(user.id,'library',file.type);
+      await CRepoSupabase.uploadScore(path,file);
+      if(user.id!==cloudUser?.id)return;
+      const title=file.name.replace(/\.[^.]+$/,'').trim()||file.name;
+      const id=`scorefile_${newScoreObjectId()}`;
+      state.scoreLibrary.files.push({id,categoryId,title,fileName:file.name,
+        mimeType:file.type,size:file.size,path,uploadedAt:new Date().toISOString()});
+      batch.ids.add(id);
+    } catch(error) {
+      batch.failures.push(`${file.name} · ${error.message||'업로드 실패'}`);
     }
-    if(uploadedCount){saveAll();renderScoreLibrary();}
-    const summary=`${uploadedCount}개 파일 저장 완료`+(failures.length?`, ${failures.length}개 실패`:'');
-    if(failures.length)console.warn('악보 자료실 업로드 실패:',failures);
-    showToast(summary);
-  })();
+  }
+  batch.busy=false;
+  if(batch.ids.size) {
+    batch.retry=true;
+    return saveLibraryUpload();
+  }
+  batch.message=`${files.length}개 파일 업로드 실패`;
+  updateLibraryUploadStatus();
+  showToast(batch.message+' · '+batch.failures[0]);
 }
 
 function deleteScoreLibraryFile(fileId) {
@@ -3546,7 +3600,7 @@ async function handleScoreFileSelection(event) {
   if(!file||!editingPiece)return;
   const allowed=['application/pdf','image/jpeg','image/png','image/webp'];
   if(!allowed.includes(file.type)){showToast('PDF, JPG, PNG, WebP 파일만 올릴 수 있습니다');return;}
-  if(file.size>20*1024*1024){showToast('악보 파일은 20MB 이하만 올릴 수 있습니다');return;}
+  if(file.size>50*1024*1024){showToast('악보 파일은 50MB 이하만 올릴 수 있습니다');return;}
   const user=CRepoSupabase.user();
   if(!user){showToast('악보를 저장하려면 먼저 Supabase 계정에 로그인해주세요');return;}
   const title=editingPiece, data=getPieceData(title), previousPath=data.scoreStoragePath;
@@ -3560,8 +3614,10 @@ async function handleScoreFileSelection(event) {
     data.scoreMimeType=file.type;
     delete data.scoreLibraryFileId;
     saveAll();
+    const saved=await flushChanges();
     setScoreEditorState(data);
     render();
+    if(!saved){showToast('파일 전송 후 곡 정보 저장 실패 · 연결을 확인해주세요');return;}
     showToast('악보를 Supabase에 저장했습니다');
     if(previousPath&&previousPath!==objectPath&&!previousWasLibraryLinked&&!scorePathIsReferenced(previousPath)) {
       try { await CRepoSupabase.deleteScore(previousPath); }
@@ -4655,7 +4711,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 window.addEventListener('online',flushChanges);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)void flushChanges();});
 window.addEventListener('beforeunload',e=>{
-  if (cloudUser && (unsaved||saveInFlight)) { e.preventDefault(); e.returnValue=''; }
+  if (cloudUser && (unsaved||saveInFlight||libraryUpload?.busy)) { e.preventDefault(); e.returnValue=''; }
 });
 initializeSupabaseSync();
 </script>

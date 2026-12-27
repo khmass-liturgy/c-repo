@@ -35,6 +35,7 @@ const elements = {
   scoreLibraryCategoryModal: categoryModal,
   scoreLibraryCategoryModalTitle: { textContent: '' },
   scoreLibraryUploadStatus: { textContent: '' },
+  libraryUploadRetry: {},
   scoreFileOpenBtn: { style: {} },
   scoreFileDeleteBtn: { style: {}, disabled: false },
   scoreFileMeta: { textContent: '' },
@@ -61,6 +62,7 @@ const context = vm.createContext({
   },
   localStorage: { setItem: (key, value) => stored.set(key, value), getItem: key => stored.get(key) },
   scheduleCloudSave() {stored.set('remote',JSON.stringify({state:context.state}));},
+  flushChanges:async()=>true, libraryUpload:null,
   cloudUser:loggedIn, scoreLibraryActiveShares:new Map(), khcgGrants:new Map(),
   scoreLibraryShareError:'', scoreLibraryShareStatusKey:'ready', scoreLibraryShareLoadingKey:'',
   currentScoreShareStatusKey:()=> 'ready', refreshScoreLibraryShareStatus(){},
@@ -80,7 +82,7 @@ vm.runInContext([
   'librarySortSettings', 'changeLibrarySort', 'sortLibraryItems',
   'openLibraryTitle', 'saveLibraryTitle',
   'saveScoreLibraryCategory', 'deleteScoreLibraryCategory', 'moveScoreLibraryFile',
-  'handleScoreLibraryUpload', 'deleteScoreLibraryFile', 'getPieceData', 'setScoreEditorState',
+  'handleScoreLibraryUpload', 'updateLibraryUploadStatus', 'saveLibraryUpload', 'deleteScoreLibraryFile', 'getPieceData', 'setScoreEditorState',
   'populateScoreLibraryPicker', 'scorePathIsArchived', 'scorePathIsReferenced',
   'linkRepertoireScore', 'attachLibraryScoreToPiece', 'removeEditingScore', 'populateNewPieceScorePicker', 'saveNewPiece'
 ].map(source).join('\n'), context);
@@ -193,7 +195,7 @@ async function main() {
   loggedIn = { id: 'user-123' };
   const batchEvent = { target: { files: [pdf,
     { name: '악보.txt', type: 'text/plain', size: 100 },
-    { name: '너무큼.pdf', type: 'application/pdf', size: 21 * 1024 * 1024 },
+    { name: '너무큼.pdf', type: 'application/pdf', size: 50 * 1024 * 1024 + 1 },
     { name: '두번째.png', type: 'image/png', size: 2048 }
   ], value: 'selected' } };
   await run('handleScoreLibraryUpload(uploadEvent)', context.uploadEvent = batchEvent);
@@ -201,6 +203,10 @@ async function main() {
   assert.equal(uploaded.length, 3, 'Valid files upload while unsupported and oversized files are skipped');
   assert.equal(run('state.scoreLibrary.files.length'), 2);
   assert.ok(messages.at(-1).includes('2개 파일 저장 완료, 2개 실패'));
+  assert.match(elements.scoreLibraryUploadStatus.textContent,/너무큼.pdf · 50MB 초과/);
+  await context.handleScoreLibraryUpload({target:{files:[batchEvent.target.files[2]]}});
+  assert.doesNotMatch(messages.at(-1),/저장 완료/);
+  assert.match(messages.at(-1),/실패.*50MB 초과/);
 
   run("state.pieces['테스트곡']={}; editingPiece='테스트곡'; populateScoreLibraryPicker(state.pieces['테스트곡'])");
   const sharedFileId = run("state.scoreLibrary.files.find(file=>file.fileName==='바흐_무반주_1006.pdf').id");
@@ -283,6 +289,20 @@ async function main() {
   assert.deepEqual(order('open'),['2']);
   assert.ok(container.innerHTML.includes('눈꽃 &lt;독주&gt;'));
   assert.ok(container.innerHTML.includes('c.pdf'));
+  context.scoreLibrarySelectedCategoryId='a2';
+  elements.scoreLibrarySearch.value='없는 악보';
+  context.flushChanges=async()=>false;
+  await context.handleScoreLibraryUpload({target:{files:[{...pdf,name:'큰 악보.pdf',size:49254238}]}});
+  assert.match(messages.at(-1),/목록 저장 실패/);
+  assert.equal(elements.libraryUploadRetry.hidden,false);
+  const beforeRetry=uploaded.length;
+  context.flushChanges=async()=>true;
+  await context.saveLibraryUpload();
+  assert.equal(uploaded.length,beforeRetry);
+  assert.equal(elements.libraryUploadRetry.hidden,true);
+  assert.equal(elements.scoreLibrarySearch.value,'');
+  assert.match(container.innerHTML,/just-uploaded/);
+  assert.match(container.innerHTML,/큰 악보.pdf/);
   console.log('SCORE_LIBRARY_TEST_OK: category CRUD, upload, organization, authentication, and persistence');
 }
 
