@@ -29,6 +29,8 @@ const elements = {
   scoreLibrarySearch: { value:'', focus() {} },
   scoreLibraryCount: {}, scoreLibraryClear: {},
   libraryCategorySort: {}, libraryCategoryDirection: {}, libraryFileSort: {}, libraryFileDirection: {},
+  libraryTitleDialog: {dataset:{},showModal(){this.open=true;},close(){this.open=false;}},
+  libraryTitleInput: {value:'',select(){},setCustomValidity(message){this.error=message;},reportValidity(){}},
   scoreLibraryCategoryName: categoryName,
   scoreLibraryCategoryModal: categoryModal,
   scoreLibraryCategoryModalTitle: { textContent: '' },
@@ -76,6 +78,7 @@ vm.runInContext([
   'practiceEscape', 'ensureScoreLibrary', 'newScoreObjectId', 'newScoreObjectPath', 'saveAll', 'formatScoreFileSize',
   'scoreLibraryMatcher', 'clearScoreLibrarySearch', 'renderScoreLibrary', 'openScoreLibraryCategoryModal', 'closeScoreLibraryCategoryModal',
   'librarySortSettings', 'changeLibrarySort', 'sortLibraryItems',
+  'openLibraryTitle', 'saveLibraryTitle',
   'saveScoreLibraryCategory', 'deleteScoreLibraryCategory', 'moveScoreLibraryFile',
   'handleScoreLibraryUpload', 'deleteScoreLibraryFile', 'getPieceData', 'setScoreEditorState',
   'populateScoreLibraryPicker', 'scorePathIsArchived', 'scorePathIsReferenced',
@@ -163,6 +166,7 @@ async function main() {
   run("khcgScorePickerMode=true; scoreLibrarySelectedCategoryId='all'; renderScoreLibrary();");
   assert.ok(container.innerHTML.includes('바흐_무반주_1006.pdf'), 'Owner can select a private file for sharing');
   assert.ok(container.innerHTML.includes('data-library-pick'));
+  assert.ok(!container.innerHTML.includes('data-library-rename'));
   assert.equal(context.khcgGrants.size,0,'Opening picker does not grant access');
   run("khcgScorePickerMode=false; scoreLibrarySelectedCategoryId='all'; renderScoreLibrary();");
   assert.equal(stored.has('guitar_repertory_v4'),false);
@@ -263,6 +267,22 @@ async function main() {
   assert.deepEqual(JSON.parse(stored.get('remote')).state.scoreLibrary.sort,{
     Category:{field:'latest',descending:false},File:{field:'uploaded',descending:false}
   });
+  context.openLibraryTitle('2');
+  assert.equal(elements.libraryTitleInput.value,'곡2');
+  elements.libraryTitleInput.value='   ';
+  context.saveLibraryTitle();
+  assert.equal(elements.libraryTitleDialog.open,true);
+  assert.equal(library.files[1].title,'곡2');
+  elements.libraryTitleInput.value='  눈꽃 <독주>  ';
+  context.saveLibraryTitle();
+  assert.equal(elements.libraryTitleDialog.open,false);
+  assert.deepEqual(JSON.parse(stored.get('remote')).state.scoreLibrary.files[1],
+    {...JSON.parse(before)[1][1],title:'눈꽃 <독주>'});
+  elements.scoreLibrarySearch.value='ㄴㄲ';
+  run('renderScoreLibrary()');
+  assert.deepEqual(order('open'),['2']);
+  assert.ok(container.innerHTML.includes('눈꽃 &lt;독주&gt;'));
+  assert.ok(container.innerHTML.includes('c.pdf'));
   console.log('SCORE_LIBRARY_TEST_OK: category CRUD, upload, organization, authentication, and persistence');
 }
 

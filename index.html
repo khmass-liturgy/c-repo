@@ -678,6 +678,10 @@ html.score-request-loading .direct-score-loading { display:flex; }
 .score-library-list { display:flex; flex-direction:column; gap:8px; }
 .score-library-item { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; padding:12px; border:1px solid #30373d; border-radius:7px; background:#151a1e; }
 .score-library-item-title { color:var(--cream); font-size:16px; font-weight:600; line-height:1.45; word-break:keep-all; overflow-wrap:anywhere; }
+#libraryTitleDialog { width:min(440px,92vw); margin:auto; padding:22px; border:1px solid var(--border); border-radius:10px; color:var(--cream); background:#151a1e; }
+#libraryTitleDialog::backdrop { background:#000a; }
+#libraryTitleDialog h3 { margin:0 0 16px; color:var(--gold2); }
+#libraryTitleDialog p { margin:10px 0 18px; font-size:13px; color:var(--muted); line-height:1.6; }
 .score-library-item-meta { margin-top:4px; color:var(--muted); font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
 .score-library-item-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
 .score-library-item-actions button, .score-library-item-actions .form-select {
@@ -1830,6 +1834,18 @@ html.studio-locked #cloudModal .modal-title { color:var(--gold); font-size:25px;
     </section>
   </div>
 </div>
+<dialog id="libraryTitleDialog" aria-labelledby="libraryTitleHeading">
+  <form onsubmit="event.preventDefault(); saveLibraryTitle()">
+    <h3 id="libraryTitleHeading">악보 제목 변경</h3>
+    <label class="form-label" for="libraryTitleInput">곡명</label>
+    <input class="form-input" id="libraryTitleInput" required autocomplete="off" oninput="this.setCustomValidity('')" autofocus>
+    <p>자료실에 표시되는 제목만 바뀝니다. 원본 파일명과 공유 링크, 기존 레퍼토리의 곡명은 그대로 유지됩니다.</p>
+    <div class="modal-footer">
+      <button type="button" class="btn-ghost" onclick="this.closest('dialog').close()">취소</button>
+      <button type="submit" class="btn-primary">저장</button>
+    </div>
+  </form>
+</dialog>
 <div class="modal-overlay" id="scoreLibraryCategoryModal" onclick="if(event.target===this)closeScoreLibraryCategoryModal()">
   <div class="modal" style="max-width:440px">
     <div class="modal-title" id="scoreLibraryCategoryModalTitle">악보 카테고리</div>
@@ -3201,6 +3217,7 @@ function renderScoreLibrary() {
         <div class="score-library-item-meta">${practiceEscape(category?.name||'카테고리 없음')} · ${practiceEscape(file.fileName||'')} · ${formatScoreFileSize(file.size)} · ${practiceEscape(date)}</div></div>
       <div class="score-library-item-actions">
         <button class="score-file-open" type="button" data-library-open="${practiceEscape(file.id)}">📖 열기</button>
+        ${khcgScorePickerMode?'':`<button class="score-share-button" type="button" data-library-rename="${practiceEscape(file.id)}">제목 변경</button>`}
         ${shareActions}
         ${shareStatusReady?`<button type="button" class="score-share-button" data-library-pick="${practiceEscape(file.id)}">${khcgGrants.has(file.path)?(khcgScorePickerMode?'악보함에 선택':'KHCG 링크 보기'):'KHCG에 이 곡 공유'}</button>`:''}
         ${!khcgScorePickerMode&&khcgGrants.has(file.path)?`<button type="button" class="score-share-button score-share-revoke" data-khcg-stop="${practiceEscape(file.id)}">KHCG 공유 중단</button>`:''}
@@ -3243,6 +3260,7 @@ function renderScoreLibrary() {
     const file=library.files.find(item=>item.id===button.dataset.libraryOpen);
     if(file)openStoredScore(file.path,file.fileName,file.mimeType,file.title);
   }));
+  container.querySelectorAll('[data-library-rename]').forEach(button=>button.addEventListener('click',()=>openLibraryTitle(button.dataset.libraryRename)));
   container.querySelectorAll('[data-library-pick]').forEach(button=>button.addEventListener('click',()=>{
     const file=library.files.find(item=>item.id===button.dataset.libraryPick);
     if(file)selectScoreForKhcg(file);
@@ -3254,6 +3272,38 @@ function renderScoreLibrary() {
   container.querySelectorAll('[data-library-delete]').forEach(button=>button.addEventListener('click',()=>deleteScoreLibraryFile(button.dataset.libraryDelete)));
   container.querySelectorAll('[data-library-move]').forEach(select=>select.addEventListener('change',()=>moveScoreLibraryFile(select.dataset.libraryMove,select.value)));
   void refreshScoreLibraryShareStatus();
+}
+
+function openLibraryTitle(fileId) {
+  if(!cloudUser||khcgScorePickerMode)return;
+  const file=state.scoreLibrary.files.find(item=>item.id===fileId);
+  if(!file)return;
+  const dialog=document.getElementById('libraryTitleDialog');
+  const input=document.getElementById('libraryTitleInput');
+  dialog.dataset.fileId=file.id;
+  input.value=file.title||file.fileName?.replace(/\.[^.]+$/,'')||'';
+  input.setCustomValidity('');
+  dialog.showModal();
+  input.select();
+}
+
+function saveLibraryTitle() {
+  if(!cloudUser||khcgScorePickerMode)return;
+  const dialog=document.getElementById('libraryTitleDialog');
+  const input=document.getElementById('libraryTitleInput');
+  const title=input.value.trim();
+  if(!title) {
+    input.setCustomValidity('곡명을 입력해주세요.');
+    input.reportValidity();
+    return;
+  }
+  const file=state.scoreLibrary.files.find(item=>item.id===dialog.dataset.fileId);
+  dialog.close();
+  if(!file||file.title===title)return;
+  file.title=title;
+  saveAll();
+  renderScoreLibrary();
+  showToast('악보 제목을 변경했습니다');
 }
 
 function openScoreLibraryCategoryModal(categoryId=null) {
@@ -3439,7 +3489,8 @@ function populateScoreLibraryPicker(d) {
   const files=state.scoreLibrary.files;
   const options=files.map(file=>{
     const category=state.scoreLibrary.categories.find(item=>item.id===file.categoryId);
-    const name=file.fileName||file.title||'이름 없는 악보';
+    const name=file.title&&file.fileName&&file.title!==file.fileName.replace(/\.[^.]+$/,'')
+      ? file.title+' ('+file.fileName+')' : file.fileName||file.title||'이름 없는 악보';
     return `<option value="${practiceEscape(file.id)}">${practiceEscape(category?.name||'카테고리 없음')} · ${practiceEscape(name)}</option>`;
   }).join('');
   select.innerHTML=`<option value="">${files.length?'자료실 악보 선택':'자료실에 저장된 악보가 없습니다'}</option>${options}`;
