@@ -646,7 +646,15 @@ html.score-request-loading .direct-score-loading { display:flex; }
 .concert-view.active { display:block; }
 .score-library-view { display:none; }
 .score-library-view.active { display:block; }
-.score-library-topline { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:18px; }
+.score-library-topline { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:12px; }
+.score-library-search { display:flex; gap:10px; align-items:center; margin-bottom:14px; flex-wrap:wrap; }
+.score-library-search label { display:flex; align-items:center; gap:9px; flex:1 1 240px; min-width:0; padding:0 12px; border:1px solid var(--border); border-radius:7px; background:#0d1114; color:var(--gold); }
+.score-library-search label:focus-within { border-color:var(--gold); }
+.score-library-search input { flex:1; min-width:0; height:42px; border:0; background:transparent; color:var(--cream); outline:none; font:inherit; font-size:16px; }
+.score-library-search input::placeholder { color:var(--muted); font-size:13px; }
+.score-library-search output { color:var(--gold2); font-size:13px; }
+.score-library-search .btn-ghost { font-size:13px; padding:6px 10px; }
+.score-library-notice { margin:0 0 12px; font-size:13px; line-height:1.5; color:var(--muted); }
 .score-library-topline h2 { margin:0; font:600 25px 'Noto Serif KR',serif; color:var(--cream); }
 .score-library-topline p { margin:5px 0 0; color:var(--muted); font-size:13px; line-height:1.6; }
 .score-library-layout { display:grid; grid-template-columns:minmax(180px,240px) minmax(0,1fr); gap:16px; align-items:start; }
@@ -665,7 +673,11 @@ html.score-request-loading .direct-score-loading { display:flex; }
 .score-library-item-title { color:var(--cream); font-size:16px; font-weight:600; line-height:1.45; word-break:keep-all; overflow-wrap:anywhere; }
 .score-library-item-meta { margin-top:4px; color:var(--muted); font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
 .score-library-item-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
-.score-library-item-actions .form-select { flex:1 1 130px; min-width:130px; max-width:180px; font-size:13px; }
+.score-library-item-actions button, .score-library-item-actions .form-select {
+  min-height:21px; padding:1px 6px; font-size:11px; line-height:17px; white-space:nowrap;
+}
+.score-library-item-actions .form-select { width:98px; padding-right:16px; background-position:right 5px center; }
+.score-library-item-actions .score-file-open { color:#8bbfea; }
 .score-share-status { color:var(--muted); font-size:12px; white-space:nowrap; }
 .score-share-button { min-height:40px; padding:7px 10px; border:1px solid var(--gold); border-radius:3px; color:var(--gold); background:rgba(138,109,62,.1); font:400 13px 'Noto Sans KR',sans-serif; cursor:pointer; }
 .score-share-button:disabled { opacity:.55; cursor:wait; }
@@ -682,7 +694,7 @@ html.score-request-loading .direct-score-loading { display:flex; }
   .score-library-layout { grid-template-columns:minmax(0,1fr); }
   .score-library-categories { flex-direction:row; overflow-x:auto; }
   .score-library-category { width:auto; flex:0 0 auto; white-space:nowrap; }
-  .score-library-item-actions .form-select { max-width:none; min-height:44px; }
+  .score-library-item-actions button, .score-library-item-actions .form-select { min-height:23px; }
   .score-library-panel-head { align-items:flex-start; flex-direction:column; }
 }
 
@@ -1459,6 +1471,18 @@ html.studio-locked #cloudModal .modal-title { color:var(--gold); font-size:25px;
   </div>
 
   <div id="scoreLibraryView" class="score-library-view">
+    <div class="score-library-topline">
+      <div><h2 id="scoreLibraryHeading">악보 자료실</h2><p>모든 악보는 기본 비공개입니다. 일반 링크와 KHCG 회원 공유는 곡별로 따로 관리합니다.</p></div>
+      <button id="scoreLibraryNewCategory" class="btn-primary" type="button" onclick="openScoreLibraryCategoryModal()">＋ 카테고리 만들기</button>
+    </div>
+    <div class="score-library-search" role="search" aria-label="악보 자료실">
+      <label>
+        <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M12.5 12.5 18 18"/></svg>
+        <input type="search" id="scoreLibrarySearch" autocomplete="off" spellcheck="false" aria-label="곡명, 파일명, 카테고리 또는 초성 검색" placeholder="곡명 · 파일명 · 카테고리 · 초성 (ㄷㅅㅇ)" oninput="renderScoreLibrary()">
+      </label>
+      <output id="scoreLibraryCount" for="scoreLibrarySearch" aria-live="polite"></output>
+      <button type="button" class="btn-ghost" id="scoreLibraryClear" hidden onclick="clearScoreLibrarySearch()">검색 지우기</button>
+    </div>
     <div id="scoreLibraryContainer"></div>
   </div>
 
@@ -1914,6 +1938,10 @@ let scoreLibraryActiveShares=new Map();
 let scoreShareCreationInProgress=new Set();
 const cRepoUrlParams=new URLSearchParams(location.search);
 const khcgScorePickerMode=cRepoUrlParams.get('picker')==='khcg';
+if(khcgScorePickerMode) {
+  document.getElementById('scoreLibraryHeading').textContent='KHCG 악보함에 보낼 곡 선택';
+  document.getElementById('scoreLibraryNewCategory').hidden=true;
+}
 const requestedScorePath=cRepoUrlParams.get('scorePath')||'';
 let requestedScoreHandled=false;
 
@@ -3012,12 +3040,44 @@ function revokePrivateScoreLink(fileId) {
   });
 }
 
+function clearScoreLibrarySearch() {
+  const input=document.getElementById('scoreLibrarySearch');
+  input.value='';
+  renderScoreLibrary();
+  input.focus();
+}
+
+function scoreLibraryMatcher(query) {
+  const initials='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  const normalize=text=>String(text||'').toLowerCase().normalize('NFD')
+    .replace(/\p{M}/gu,'').normalize('NFC')
+    .replace(/[ᄀ-ᄒ]/g,ch=>initials[ch.charCodeAt(0)-0x1100])
+    .replace(/[^\p{L}\p{N}]/gu,'');
+  // Each initial spans 21 vowels and 28 possible final consonants.
+  const terms=query.trim().split(/\s+/).map(normalize).filter(Boolean).map(term=>
+    new RegExp(Array.from(term,ch=>{
+      const index=initials.indexOf(ch);
+      if(index<0)return ch;
+      const first=0xac00+index*588;
+      return '['+ch+String.fromCharCode(first)+'-'+String.fromCharCode(first+587)+']';
+    }).join(''),'u')
+  );
+  return (file,category)=>{
+    if(!terms.length)return true;
+    const fields=[file.title,file.fileName,category].map(normalize);
+    return terms.every(term=>fields.some(field=>term.test(field)));
+  };
+}
+
 function renderScoreLibrary() {
   const container=document.getElementById('scoreLibraryContainer');
   if(!container||!cloudUser)return;
   ensureScoreLibrary();
   const library=state.scoreLibrary, categories=library.categories, files=library.files;
-  const displayedCategories=categories, displayedFiles=files;
+  const query=document.getElementById('scoreLibrarySearch').value.trim();
+  const matches=scoreLibraryMatcher(query);
+  const categoryNames=new Map(categories.map(c=>[c.id,c.name]));
+  const displayedCategories=categories, displayedFiles=query?files.filter(file=>matches(file,categoryNames.get(file.categoryId))):files;
   if(scoreLibrarySelectedCategoryId!=='all'&&!displayedCategories.some(category=>category.id===scoreLibrarySelectedCategoryId))
     scoreLibrarySelectedCategoryId='all';
   const selected=displayedCategories.find(category=>category.id===scoreLibrarySelectedCategoryId)||null;
@@ -3026,6 +3086,8 @@ function renderScoreLibrary() {
     ...displayedCategories.map(category=>`<button class="score-library-category${selected?.id===category.id?' active':''}" type="button" data-library-category="${practiceEscape(category.id)}">${practiceEscape(category.name)} <span>${counts.get(category.id)||0}</span></button>`)].join('');
   const visibleFiles=displayedFiles.filter(file=>scoreLibrarySelectedCategoryId==='all'||file.categoryId===scoreLibrarySelectedCategoryId)
     .sort((a,b)=>String(b.uploadedAt||'').localeCompare(String(a.uploadedAt||'')));
+  document.getElementById('scoreLibraryCount').textContent=(query?'검색 결과 ':'')+visibleFiles.length+'개';
+  document.getElementById('scoreLibraryClear').hidden=!query;
   const shareStatusKey=currentScoreShareStatusKey();
   const shareStatusReady=!scoreLibraryShareError&&scoreLibraryShareStatusKey===shareStatusKey;
   const shareStatusPending=scoreLibraryShareLoadingKey===shareStatusKey;
@@ -3057,6 +3119,10 @@ function renderScoreLibrary() {
       </div>
     </article>`;
   }).join('');
+  const emptyMessage=query
+    ?(selected&&displayedFiles.length?'이 카테고리에는 검색 결과가 없습니다. 전체 자료에서 확인하세요.':'검색 결과가 없습니다. 다른 곡명이나 초성을 입력해 보세요.')
+    :(selected?'이 카테고리에 악보가 없습니다.':'악보를 추가하려면 카테고리를 선택하세요.');
+  const list=`<div class="score-library-list">${fileRows||'<div class="score-library-empty">'+emptyMessage+'</div>'}</div>`;
   const mainContent=selected?`<div class="score-library-panel-head">
       <h3>${practiceEscape(selected.name)}</h3>
       <div class="score-library-actions"><button class="btn-ghost" type="button" data-library-action="rename">이름 변경</button><button class="btn-ghost concert-delete" type="button" data-library-action="delete-category">카테고리 삭제</button></div>
@@ -3067,15 +3133,13 @@ function renderScoreLibrary() {
       <label class="score-file-label" for="scoreLibraryFileInput">＋ 이 카테고리에 악보 올리기 (여러 파일 선택 가능)</label>
       <span class="score-file-meta" id="scoreLibraryUploadStatus">PDF·이미지 파일을 한 번에 여러 개 선택할 수 있습니다. (파일당 최대 20MB)</span>
     </div>
-    <div class="score-library-list">${fileRows||'<div class="score-library-empty">이 카테고리에 악보가 없습니다.</div>'}</div>`:
-    `<div class="score-library-list">${fileRows||'<div class="score-library-empty">악보를 추가하려면 카테고리를 선택하세요.</div>'}</div>`;
-  container.innerHTML=`<div class="score-library-topline"><div><h2>${khcgScorePickerMode?'KHCG 악보함에 보낼 곡 선택':'악보 자료실'}</h2><p>모든 악보는 기본 비공개입니다. 일반 링크와 KHCG 회원 공유는 곡별로 따로 관리합니다.</p></div>${khcgScorePickerMode?'':'<button class="btn-primary" type="button" data-library-action="new-category">＋ 카테고리 만들기</button>'}</div>
-    ${scoreLibraryShareError?'<button class="btn-ghost" data-share-refresh>공유 상태 다시 확인</button>':shareStatusReady&&!khcgScorePickerMode?'<p>KHCG 공유 악보는 홈페이지에서 승인된 단원과 관리자만 볼 수 있습니다. 단원 승인은 KHCG 홈페이지에서 관리하세요.</p>':''}
+    ${list}`:list;
+  container.innerHTML=`
+    ${scoreLibraryShareError?'<button class="btn-ghost" data-share-refresh>공유 상태 다시 확인</button>':shareStatusReady&&!khcgScorePickerMode?'<p class="score-library-notice">KHCG 공유 악보는 홈페이지에서 승인된 단원과 관리자만 볼 수 있습니다. 단원 승인은 KHCG 홈페이지에서 관리하세요.</p>':''}
     <div class="score-library-layout"><nav class="score-library-categories" aria-label="악보 카테고리">${categoryButtons}</nav><section class="score-library-panel">${mainContent}</section></div>`;
   container.querySelectorAll('[data-library-category]').forEach(button=>button.addEventListener('click',()=>{
     scoreLibrarySelectedCategoryId=button.dataset.libraryCategory; renderScoreLibrary();
   }));
-  container.querySelector('[data-library-action="new-category"]')?.addEventListener('click',()=>openScoreLibraryCategoryModal());
   container.querySelector('[data-library-action="rename"]')?.addEventListener('click',()=>openScoreLibraryCategoryModal(selected?.id));
   container.querySelector('[data-library-action="delete-category"]')?.addEventListener('click',()=>deleteScoreLibraryCategory(selected?.id));
   const uploadInput=document.getElementById('scoreLibraryFileInput');

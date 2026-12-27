@@ -26,6 +26,8 @@ const categoryModal = { classList: {
 } };
 const elements = {
   scoreLibraryContainer: container,
+  scoreLibrarySearch: { value:'', focus() {} },
+  scoreLibraryCount: {}, scoreLibraryClear: {},
   scoreLibraryCategoryName: categoryName,
   scoreLibraryCategoryModal: categoryModal,
   scoreLibraryCategoryModalTitle: { textContent: '' },
@@ -71,7 +73,7 @@ const context = vm.createContext({
 });
 vm.runInContext([
   'practiceEscape', 'ensureScoreLibrary', 'newScoreObjectId', 'newScoreObjectPath', 'saveAll', 'formatScoreFileSize',
-  'renderScoreLibrary', 'openScoreLibraryCategoryModal', 'closeScoreLibraryCategoryModal',
+  'scoreLibraryMatcher', 'clearScoreLibrarySearch', 'renderScoreLibrary', 'openScoreLibraryCategoryModal', 'closeScoreLibraryCategoryModal',
   'saveScoreLibraryCategory', 'deleteScoreLibraryCategory', 'moveScoreLibraryFile',
   'handleScoreLibraryUpload', 'deleteScoreLibraryFile', 'getPieceData', 'setScoreEditorState',
   'populateScoreLibraryPicker', 'scorePathIsArchived', 'scorePathIsReferenced',
@@ -80,6 +82,13 @@ vm.runInContext([
 const run = code => vm.runInContext(code, context);
 
 async function main() {
+  const example={title:'당신은 사랑받기 위해 태어난 사람',fileName:'AveMaria_quartet.pdf'};
+  for(const term of ['ㄷㅅㅇ','당ㅅㅇ','ㅅㄹㅂㄱㅇㅎ','ᄃᄉᄋ','사랑 ㅌㅇㄴ','AVE MARIA','quartet.pdf','ㄷㅅㅇ ㅎㅈ','합주']) {
+    assert.ok(context.scoreLibraryMatcher(term)(example,'합주'),term);
+  }
+  assert.ok(!context.scoreLibraryMatcher('ㄷㄷㄷ')(example,'합주'));
+  assert.ok(context.scoreLibraryMatcher('ㄲㅊ')({title:'꽃처럼'}));
+  assert.ok(context.scoreLibraryMatcher('lagrima')({title:'Lágrima'}));
   assert.equal(run('ensureScoreLibrary()'), true, 'Old records receive an empty library');
   assert.equal(run('state.scoreLibrary.files.length'), 0);
   run("state.scoreLibrary.categories.push({id:'legacy',name:'기존 카테고리'}); ensureScoreLibrary();");
@@ -116,6 +125,17 @@ async function main() {
   assert.equal(run('state.scoreLibrary.files[0].title'), '바흐_무반주_1006');
   assert.equal(run('state.scoreLibrary.files[0].fileName'), '바흐_무반주_1006.pdf');
   assert.ok(container.innerHTML.includes('바흐_무반주_1006'));
+  elements.scoreLibrarySearch.value='ㅂㅎ ㅁㅂㅈ';
+  run('renderScoreLibrary()');
+  assert.equal(elements.scoreLibraryCount.textContent,'검색 결과 1개');
+  assert.ok(container.innerHTML.includes('바흐_무반주_1006'));
+  elements.scoreLibrarySearch.value='ㄷㅅㅇ';
+  run('renderScoreLibrary()');
+  assert.ok(container.innerHTML.includes('검색 결과가 없습니다'));
+  assert.equal(run('state.scoreLibrary.files.length'),1);
+  run('clearScoreLibrarySearch()');
+  assert.equal(elements.scoreLibrarySearch.value,'');
+  assert.ok(elements.scoreLibraryClear.hidden);
   assert.equal(run("newScoreObjectPath('user-123','library','image/jpeg')"), 'user-123/library/uuid-5/score.jpg');
   run('renderScoreLibrary()');
   assert.ok(container.innerHTML.includes('카테고리 이동'), 'Each score offers an explicit category move control');
