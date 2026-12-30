@@ -742,9 +742,14 @@ html.score-request-loading .direct-score-loading { display:flex; }
 .concert-piece-name { flex:1; min-width:0; color:var(--cream); font-size:14px; }
 .concert-piece-edit { border:0; padding:0; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; text-decoration:underline; text-decoration-color:rgba(215,181,109,.45); text-underline-offset:3px; }
 .concert-piece-edit:hover { color:var(--gold2); }
-.concert-piece-ment { flex-basis:100%; display:grid; grid-template-columns:minmax(0,1fr) 110px; gap:8px; padding-top:10px; border-top:1px solid rgba(215,181,109,.12); }
+.concert-piece-ment { flex-basis:100%; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) 110px; gap:12px; padding-top:10px; border-top:1px solid rgba(215,181,109,.12); }
 .concert-piece-ment label { display:block; color:var(--muted); font-size:11px; letter-spacing:.6px; margin-bottom:4px; }
-.concert-piece-ment textarea { min-height:58px; resize:vertical; line-height:1.55; }
+.concert-piece-ment textarea {
+  display:block; min-height:190px; max-height:max(360px,60vh);
+  field-sizing:content; resize:vertical; line-height:1.7; padding:12px 14px;
+}
+body:has(#concertsView.active) #modal .modal { max-width:800px; }
+body:has(#concertsView.active) #memoInput { min-height:380px; font-size:16px; }
 .concert-piece-meta { color:var(--muted); font-size:12px; white-space:nowrap; }
 .concert-piece-actions { display:flex; gap:3px; }
 .concert-icon-btn { border:1px solid var(--border); border-radius:4px; background:transparent; color:var(--muted); padding:3px 7px; cursor:pointer; font:inherit; }
@@ -1218,6 +1223,16 @@ html.score-request-loading .direct-score-loading { display:flex; }
 .concert-plan-grid { grid-template-columns:1fr; }
 .concert-picker { flex-direction:column; }
 .concert-piece-meta { display:none; }
+.concert-plan { padding:12px; }
+.concert-piece-ment { grid-template-columns:minmax(0,1fr); }
+.concert-piece-ment > div:last-child { display:flex; align-items:center; gap:10px; }
+.concert-piece-ment > div:last-child label { margin:0; }
+.concert-piece-ment input { width:110px; }
+body:has(#concertsView.active) #modal { padding:8px; }
+body:has(#concertsView.active) #modal .modal { padding:20px 14px; }
+body:has(#concertsView.active) #modal .add-perf { flex-wrap:wrap; }
+body:has(#concertsView.active) #modal .date-picker-wrap { flex-basis:100%; }
+body:has(#concertsView.active) #perfVenue { min-width:0; }
 }
 @media screen and (max-width:700px) {
   .tab-bar { overflow-x:auto; scrollbar-width:thin; }
