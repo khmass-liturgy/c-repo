@@ -512,6 +512,26 @@ html.score-request-loading .direct-score-loading { display:flex; }
 .note-marks button { font:18px Georgia,serif; width:35px; }
 .note-tools button[aria-pressed="true"] { color:var(--gold2); border-color:var(--gold); background:#3c3322; }
 .note-tools button:hover,.note-tools select:hover { border-color:var(--gold); }
+.note-tools { container-type:inline-size; }
+.note-colors { display:grid; grid-template-columns:repeat(10,1fr); width:min(100%,340px); }
+.note-colors button,.note-colors button[aria-pressed="true"] {
+  position:relative; display:grid; place-items:center; border:0; padding:0; background:transparent;
+}
+.note-colors button::before {
+  content:""; width:20px; height:20px; border-radius:50%; background:var(--swatch);
+}
+.note-colors button[value=""]::before {
+  background:linear-gradient(135deg,var(--swatch) 45%,#41474d 46% 54%,var(--swatch) 55%);
+}
+.note-colors button:hover { background:#303a41; }
+.note-colors button[aria-pressed="true"]::before { outline:2px solid var(--swatch); outline-offset:3px; }
+.note-colors button[aria-pressed="true"]:not([value=""])::after {
+  content:""; position:absolute; width:5px; height:10px; border:solid #151b20;
+  border-width:0 2px 2px 0; transform:translateY(-1px) rotate(45deg);
+}
+@container (max-width:319px) {
+  .note-colors { grid-template-columns:repeat(5,1fr); max-width:240px; }
+}
 .studio-note .note-body { height:auto; font:400 16px/1.7 'Noto Sans KR',sans-serif; }
 .studio-note .ql-editor {
   min-height:300px; height:auto; line-height:1.7; padding:13px 14px;
@@ -1936,7 +1956,7 @@ html.studio-locked #cloudModal .modal-title { color:var(--gold); font-size:25px;
 <script src="score-navigation.js?v=reader6"></script>
 <script src="score-reader.js?v=viewprefs1"></script>
 <script src="vendor/quill-2.0.3/quill.js"></script>
-<script src="studio-notes.js?v=1"></script>
+<script src="studio-notes.js?v=2"></script>
 
 <script>
 // Loaded only after the server confirms ownership.

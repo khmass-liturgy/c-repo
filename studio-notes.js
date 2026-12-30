@@ -51,7 +51,6 @@ window.StudioNotes=(()=>{
     wrapper.innerHTML=`
       <div class="note-tools" role="group" aria-label="글자 서식">
         <select aria-label="글자 크기" title="글자 크기"></select>
-        <select aria-label="글자 색상" title="글자 색상"></select>
         <span class="note-marks">
           <button type="button" aria-label="굵게" title="굵게"><b>B</b></button>
           <button type="button" aria-label="기울임" title="기울임"><i>I</i></button>
@@ -59,14 +58,21 @@ window.StudioNotes=(()=>{
           <button type="button" aria-label="취소선" title="취소선"><s>S</s></button>
         </span>
         <button type="button" class="note-clear" title="서식 지우기">서식 지우기</button>
+        <span class="note-colors" role="group" aria-label="글자 색상"></span>
       </div>
       <div class="note-body"></div>`;
-    const [size,color]=wrapper.querySelectorAll('select');
+    const size=wrapper.querySelector('select');
     for(const value of sizes)size.add(new Option(value==='16px'?'16px 기본':value,value));
+    const palette=wrapper.querySelector('.note-colors');
     for(const [label,value] of colors) {
-      const option=new Option(label,value);
-      option.style.color=value;
-      color.add(option);
+      const swatch=document.createElement('button');
+      swatch.type='button';
+      swatch.value=value;
+      swatch.title=label;
+      swatch.setAttribute('aria-label',label);
+      swatch.style.setProperty('--swatch',value||'var(--cream)');
+      swatch.onclick=()=>apply('color',value||false);
+      palette.append(swatch);
     }
     const tools=wrapper.querySelector('.note-tools');
     const buttons=tools.querySelectorAll('.note-marks button');
@@ -83,8 +89,8 @@ window.StudioNotes=(()=>{
     function syncTools() {
       const fmt=q.getFormat(range);
       size.value=fmt.size||'16px';
-      color.value=fmt.color||'';
-      color.style.color=color.value;
+      for(const swatch of palette.children)
+        swatch.setAttribute('aria-pressed',String(swatch.value===(fmt.color||'')));
       buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(!!fmt[marks[i]])));
     }
     function apply(key,value) {
@@ -99,7 +105,6 @@ window.StudioNotes=(()=>{
       if(event.target.closest('button'))event.preventDefault();
     });
     size.onchange=()=>apply('size',size.value==='16px'?false:size.value);
-    color.onchange=()=>apply('color',color.value||false);
     buttons.forEach((button,i)=>{
       button.onclick=()=>apply(marks[i],button.getAttribute('aria-pressed')!=='true');
     });

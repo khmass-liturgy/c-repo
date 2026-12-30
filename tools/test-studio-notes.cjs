@@ -43,7 +43,13 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
     async function format(widget) {
       await selectStart(widget,2);
       await widget.getByLabel('글자 크기').selectOption('24px');
-      await widget.getByLabel('글자 색상').selectOption('#ff8079');
+      const palette=widget.getByRole('group',{name:'글자 색상'});
+      assert.equal(await palette.locator('button').count(),10);
+      assert.equal(await palette.innerText(),'');
+      const red=palette.getByRole('button',{name:'빨강'});
+      assert.equal(await red.evaluate(el=>getComputedStyle(el,'::before').backgroundColor),'rgb(255, 128, 121)');
+      await red.click();
+      assert.equal(await red.getAttribute('aria-pressed'),'true');
       await widget.getByRole('button',{name:'굵게'}).click();
       await widget.getByRole('button',{name:'밑줄'}).click();
     }
@@ -71,6 +77,9 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
     await check(note);
     assert.equal(await page.locator('#memoInput').inputValue(),legacy);
     await selectStart(note,2);
+    await note.getByRole('button',{name:'기본색'}).click();
+    assert.equal(await note.locator('.ql-editor [style*="color"]').count(),0);
+    assert.equal(await note.locator('strong').count(),1);
     await note.getByText('서식 지우기').click();
     assert.equal(await note.locator('strong').count(),0);
     await page.locator('#modal .btn-ghost').click();
@@ -80,7 +89,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
     assert.equal(await page.locator('#memoInput').inputValue(),'둘째 설명');
     await page.keyboard.press('Control+End');
     await note.getByLabel('글자 크기').selectOption('32px');
-    await note.getByLabel('글자 색상').selectOption('#72dfa8');
+    await note.getByRole('button',{name:'초록'}).click();
     await page.keyboard.insertText(' 강조');
     assert.equal(await page.locator('#memoInput').inputValue(),'둘째 설명 강조');
     assert.equal(await note.locator('.ql-editor span[style*="32px"]').textContent(),' 강조');
@@ -88,6 +97,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
       await page.setViewportSize({width,height:900});
       for(const widget of [intro,note]) {
         assert(await widget.evaluate(el=>el.scrollWidth<=el.clientWidth+1),String(width));
+        assert(await widget.locator('.note-colors button').evaluateAll(nodes=>
+          nodes.every(el=>el.offsetWidth>=30&&el.offsetHeight>=34)),String(width));
       }
     }
     await page.locator('#modal .btn-ghost').click();
