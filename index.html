@@ -14,6 +14,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="site.webmanifest">
+<link rel="stylesheet" href="vendor/quill-2.0.3/quill.core.css">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 /* ══════════════════════════════════════════
@@ -496,6 +497,36 @@ html.score-request-loading .direct-score-loading { display:flex; }
   transition:border-color .2s;
 }
 .memo-input:focus { border-color:var(--gold); }
+.studio-note { border:1px solid #40474d; border-radius:8px; background:#0d1114; color:#f3ede2; }
+.studio-note:focus-within { border-color:var(--gold); }
+.note-tools {
+  position:sticky; top:0; z-index:2; display:flex; flex-wrap:wrap; align-items:center; gap:6px;
+  padding:7px; background:#192025; border-radius:8px 8px 0 0; border-bottom:1px solid var(--border);
+}
+.note-tools button,.note-tools select {
+  cursor:pointer; color:var(--cream); background:#10161b; border:1px solid #38434c;
+  font:500 14px 'Noto Sans KR',sans-serif; min-height:36px; padding:0 7px; border-radius:5px;
+}
+.note-tools select { font-size:16px; }
+.note-tools .note-marks { display:flex; gap:3px; }
+.note-marks button { font:18px Georgia,serif; width:35px; }
+.note-tools button[aria-pressed="true"] { color:var(--gold2); border-color:var(--gold); background:#3c3322; }
+.note-tools button:hover,.note-tools select:hover { border-color:var(--gold); }
+.studio-note .note-body { height:auto; font:400 16px/1.7 'Noto Sans KR',sans-serif; }
+.studio-note .ql-editor {
+  min-height:300px; height:auto; line-height:1.7; padding:13px 14px;
+  overflow-wrap:anywhere; scroll-margin-top:100px; caret-color:var(--gold2);
+}
+.studio-note .ql-editor.ql-blank::before { color:var(--muted); font-style:normal; }
+.concert-piece-ment .studio-note .ql-editor { min-height:190px; max-height:max(360px,60vh); }
+body:has(#concertsView.active) #modal .ql-editor { min-height:380px; }
+.concert-piece-ment textarea[hidden] { display:none; }
+@media (max-width:600px) {
+  .note-tools { gap:5px; padding:6px; }
+  .note-tools button { min-height:38px; }
+  .note-tools .note-clear { font-size:12px; }
+  .studio-note .ql-editor { padding:11px; }
+}
 
 /* ── 달력 피커 ── */
 .date-picker-wrap { position:relative; flex-shrink:0; }
@@ -1639,7 +1670,7 @@ html.studio-locked #cloudModal .modal-title { color:var(--gold); font-size:25px;
     </div>
     <div class="modal-section">
       <span class="modal-label">곡 설명 · 주의 포인트 · 메모</span>
-      <textarea class="memo-input" id="memoInput" rows="10" placeholder="작품 배경, 음악적 특징, 해석, 운지, 연습 주의점 등 긴 설명도 자유롭게 적어두세요..."></textarea>
+      <textarea class="memo-input" id="memoInput" aria-label="곡 설명" rows="10" placeholder="작품 배경, 음악적 특징, 해석, 운지, 연습 주의점 등 긴 설명도 자유롭게 적어두세요..."></textarea>
       <div class="score-hint" id="memoCount">긴 설명도 저장할 수 있습니다 · 0자</div>
     </div>
     <div class="modal-footer">
@@ -1904,6 +1935,8 @@ html.studio-locked #cloudModal .modal-title { color:var(--gold); font-size:25px;
 <script src="supabase-storage.js?v=khcg-membership1"></script>
 <script src="score-navigation.js?v=reader6"></script>
 <script src="score-reader.js?v=viewprefs1"></script>
+<script src="vendor/quill-2.0.3/quill.js"></script>
+<script src="studio-notes.js?v=1"></script>
 
 <script>
 // Loaded only after the server confirms ownership.
@@ -1972,6 +2005,7 @@ function ensureConcertPlans() {
       const rawDuration=typeof entry==='object' ? entry.commentDuration : null;
       const commentDuration=typeof rawDuration==='number' ? Math.max(0,Math.round(rawDuration)) : parseDurationInput(String(rawDuration||''));
       const item={title,comment,commentDuration:commentDuration??null};
+      if(Array.isArray(entry.commentFormat))item.commentFormat=entry.commentFormat;
       if (typeof entry==='object' && typeof entry.duration==='number' && Number.isFinite(entry.duration))
         item.duration=Math.max(0,Math.round(entry.duration));
       if (savedPiece) item.savedPiece=savedPiece;
@@ -2060,14 +2094,13 @@ function getPieceData(title) {
   return state.pieces[title];
 }
 
-/* 메모 textarea가 내용 길이에 맞춰 자동으로 늘어나도록 (내부 스크롤 없이,
-   모달 전체가 스크롤되어 장문의 곡 설명도 편하게 보고 편집 가능) */
+let memoEditor=null;
 function autoGrowTextarea(el) {
   el.style.height = 'auto';
   el.style.height = el.scrollHeight + 'px';
 }
 function updateMemoEditor(el) {
-  autoGrowTextarea(el);
+  if(!el.hidden)autoGrowTextarea(el);
   const count=document.getElementById('memoCount');
   if(count) count.textContent=`긴 설명도 저장할 수 있습니다 · ${el.value.length.toLocaleString()}자`;
 }
@@ -2217,10 +2250,12 @@ function renderPracticePlan() {
     row.className='practice-step'+(done?' done':'');
     const detail=practiceGoal==='technique'?techniqueForPiece(piece):practiceGoal==='performance'?'끝까지 한 번 연주하고 가장 흔들린 구간을 다시 짚으세요.':practiceNoteForPiece(piece);
     row.innerHTML='<div class="step-time">'+minutes+'<small>분</small></div><div><div class="step-title">'+practiceEscape(piece.title)+'</div>'+
-      '<p class="step-detail"><strong>곡 설명</strong><br>'+practiceEscape(info.description)+'</p>'+
+      '<p class="step-detail"><strong>곡 설명</strong><br><span class="step-description">'+practiceEscape(info.description)+'</span></p>'+
       '<p class="step-detail"><strong>작곡가 · '+practiceEscape(info.composer)+'</strong><br>'+practiceEscape(info.bio)+'</p>'+
       '<p class="step-detail">'+practiceEscape(detail)+'</p><button class="score-file-open" type="button"></button></div>'+
       '<button type="button" class="step-check">✓</button>';
+    if(piece.d.memoFormat&&info.description===piece.d.memo?.trim())
+      window.StudioNotes?.display(row.querySelector('.step-description'),piece.d.memo,piece.d.memoFormat);
     const open=row.querySelector('.score-file-open');
     open.textContent=piece.d.scoreStoragePath||piece.d.recoveredScore||safeExternalUrl(piece.d.scoreLink)?'악보 열기':'악보 연결';
     open.onclick=()=>openRepertoireScore(piece.title);
@@ -2854,9 +2889,10 @@ function addConcertPiece(id) {
   const duration=state.pieces?.[title]?.duration??null;
   plan.pieces.push({title,duration,comment:'',commentDuration:null}); saveAll(); renderConcertPlans();
 }
-function updateConcertPieceComment(id,index,value) {
+function updateConcertPieceComment(id,index,value,format) {
   const plan=getConcertPlan(id), item=plan?.pieces[index];
   if (!item) return;
+  item.commentFormat=format;
   item.comment=value; saveAll();
 }
 function updateConcertPieceCommentDuration(id,index,value) {
@@ -2894,9 +2930,9 @@ function archiveConcertPlan(id) {
   archive.completedAt=new Date().toISOString();
   archive.pieces=plan.pieces.map(item=>{
     const data=concertPieceData(item), meta=getPieceMeta(item.title);
-    return {title:item.title,comment:item.comment||'',commentDuration:item.commentDuration??null,
+    return {title:item.title,comment:item.comment||'',commentFormat:item.commentFormat,commentDuration:item.commentDuration??null,
       savedPiece:{composer:meta?.composer||item.savedPiece?.composer||'',duration:data.duration??null,
-        memo:data.memo||'',scoreLink:data.scoreLink||'',scoreStoragePath:data.scoreStoragePath||'',
+        memo:data.memo||'',memoFormat:data.memoFormat,scoreLink:data.scoreLink||'',scoreStoragePath:data.scoreStoragePath||'',
         scoreFileName:data.scoreFileName||'',scoreMimeType:data.scoreMimeType||''}};
   });
   state.concertArchives=state.concertArchives||[];
@@ -2961,6 +2997,23 @@ function renderConcertPlans() {
     return `<section class="concert-plan"><div class="concert-plan-head"><div class="concert-plan-title"><input type="text" value="${practiceEscape(plan.title)}" aria-label="연주회 이름" onchange="updateConcertPlan('${plan.id}','title',this.value)" placeholder="연주회 이름"></div><div class="concert-plan-summary" id="concertSummary_${plan.id}">${practiceEscape(concertTimeSummary(plan))}</div></div><div class="concert-plan-grid"><div class="form-row"><label class="form-label">연주 날짜</label><input class="form-input" type="date" value="${practiceEscape(plan.date)}" onchange="updateConcertPlan('${plan.id}','date',this.value)"></div><div class="form-row"><label class="form-label">연주 시간</label><input class="form-input" type="time" value="${practiceEscape(plan.time)}" onchange="updateConcertPlan('${plan.id}','time',this.value)"></div><div class="form-row"><label class="form-label">연주 장소</label><input class="form-input" type="text" value="${practiceEscape(plan.venue)}" onchange="updateConcertPlan('${plan.id}','venue',this.value)" placeholder="예: 성당 대성전"></div></div><div class="concert-piece-panel"><div class="concert-piece-head"><strong>연주 프로그램</strong><span class="concert-total">${plan.pieces.length}곡 · 음악 ${formatDuration(musicDuration)} + 멘트 ${formatDuration(commentDuration)} = 총 ${formatDuration(total)}</span></div><div class="concert-picker"><select class="form-select" id="concertPiecePick_${plan.id}" aria-label="레퍼토리 곡 선택"><option value="">레퍼토리에서 곡 선택</option>${options}</select><button class="btn-primary concert-create-btn" type="button" onclick="addConcertPiece('${plan.id}')">＋ 프로그램에 추가</button></div><div class="concert-piece-list">${rows||'<div class="concert-empty">위 목록에서 레퍼토리 곡을 골라 연주 순서대로 추가하세요.</div>'}</div></div><div class="concert-note form-row"><label class="form-label">연주회 전체 멘트</label><textarea class="form-input" onchange="updateConcertPlan('${plan.id}','comment',this.value)" placeholder="개회·마무리 등 전체 진행 멘트를 적어주세요.">${practiceEscape(plan.comment)}</textarea></div><div class="concert-plan-actions"><button class="btn-primary" type="button" onclick="archiveConcertPlan('${plan.id}')">완료 후 보관</button><button class="btn-ghost concert-delete" type="button" onclick="confirmDeleteConcertPlan('${plan.id}')">이 연주회 준비 삭제</button></div></section>`;
   }).join('');
   container.innerHTML=`<div class="concert-topline"><div><h2>연주회 준비</h2><p>레퍼토리 곡을 편집하고, 곡 전 멘트와 멘트 시간까지 더해 실제 진행 시간을 구성하세요.</p></div><button class="btn-primary concert-create-btn" type="button" onclick="createConcertPlan()">＋ 새 연주회 준비</button></div>${planHtml||'<div class="empty-state">준비 중인 연주회가 없습니다.<br>새 연주회 준비를 만들어 프로그램을 구성해보세요.</div>'}${renderConcertArchives()}`;
+  if(!document.getElementById('concertsView')?.classList.contains('active'))return;
+  container.querySelectorAll('.concert-plan:not(.concert-archive)').forEach((card,p)=>{
+    const plan=plans[p];
+    card.querySelectorAll('.concert-piece-ment textarea').forEach((input,i)=>{
+      const item=plan.pieces[i];
+      input.setAttribute('aria-label',item.title+' 곡 전 멘트');
+      window.StudioNotes?.mount(input,item.commentFormat,(text,format)=>
+        updateConcertPieceComment(plan.id,i,text,format));
+    });
+  });
+  container.querySelectorAll('.concert-archive').forEach((card,p)=>{
+    card.querySelectorAll('.concert-archive-step').forEach((row,i)=>{
+      const item=state.concertArchives[p].pieces[i], data=item.savedPiece;
+      if(item.commentFormat)window.StudioNotes?.display(row.querySelector('p'),item.comment,item.commentFormat);
+      if(data?.memo&&data.memoFormat)window.StudioNotes?.display(row.querySelector(':scope > details p'),data.memo,data.memoFormat);
+    });
+  });
   container.querySelectorAll('.archive-score-btn').forEach(button=>button.addEventListener('click',()=>
     openStoredScore(button.dataset.scorePath,button.dataset.scoreName,button.dataset.scoreMime,button.dataset.scoreTitle)));
 }
@@ -3780,7 +3833,10 @@ function openModal(title,catName,catId) {
   document.getElementById('durationHint').textContent = d.duration!=null
     ? '' : '표준 연주시간을 검색해 "분:초" 형식으로 입력해보세요 (예: 3:30)';
   const memoEl = document.getElementById('memoInput');
+  memoEditor?.element.remove();
+  memoEl.hidden=false;
   memoEl.value = d.memo||'';
+  memoEditor=window.StudioNotes?.mount(memoEl,d.memoFormat,()=>updateMemoEditor(memoEl));
   memoEl.oninput = () => updateMemoEditor(memoEl);
   updateMemoEditor(memoEl);
   // Supabase 악보와 기존 외부 링크 초기화
@@ -3841,7 +3897,10 @@ function saveModal() {
   if(selBtn){const cls=[...selBtn.classList].find(c=>c.startsWith('sel-'));if(cls)d.status=cls.replace('sel-','');}
   d.performances=tempPerformances;
   if(tempPerformances.length)d.lastPlayed=[...tempPerformances].sort((a,b)=>new Date(b.date)-new Date(a.date))[0].date;
-  d.memo=document.getElementById('memoInput').value;
+  const memo=document.getElementById('memoInput').value;
+  if(memoEditor)d.memoFormat=memoEditor.getFormats();
+  else if(memo!==d.memo)delete d.memoFormat;
+  d.memo=memo;
   d.scoreLink=document.getElementById('scoreLinkInput').value.trim();
   d.freq=currentFreq;
   d.duration=parseDurationInput(document.getElementById('durationInput').value);
