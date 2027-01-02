@@ -1957,6 +1957,7 @@ html.studio-locked #cloudModal .modal-title { color:var(--gold); font-size:25px;
 <script src="score-reader.js?v=viewprefs1"></script>
 <script src="vendor/quill-2.0.3/quill.js"></script>
 <script src="studio-notes.js?v=2"></script>
+<script src="performance-photos.js?v=1"></script>
 
 <script>
 // Loaded only after the server confirms ownership.
@@ -3566,16 +3567,17 @@ function deleteScoreLibraryFile(fileId) {
 function renderTimeline() {
   const container=document.getElementById('timelineContainer');
   const all=[];
-  Object.entries(state.pieces).forEach(([t,d])=>(d.performances||[]).forEach(p=>all.push({date:p.date,venue:p.venue,title:t})));
+  Object.entries(state.pieces).forEach(([t,d])=>(d.performances||[]).forEach(p=>all.push({date:p.date,venue:p.venue,title:t,record:p})));
   if(!all.length){container.innerHTML='<div class="empty-state">공연 이력이 없습니다.<br>각 곡을 클릭하여 기록해보세요.</div>';return;}
   const g={};
-  all.forEach(p=>{const k=`${p.date}__${p.venue}`;if(!g[k])g[k]={date:p.date,venue:p.venue,pieces:[]};g[k].pieces.push(p.title);});
+  all.forEach(p=>{const k=`${p.date}__${p.venue}`;if(!g[k])g[k]={date:p.date,venue:p.venue,pieces:[]};g[k].pieces.push(p.title);(g[k].records||=[]).push(p.record);});
   container.innerHTML='';
   const days=['일','월','화','수','목','금','토'];
   Object.values(g).sort((a,b)=>new Date(b.date)-new Date(a.date)).forEach(gr=>{
     const d=new Date(gr.date);
     const el=document.createElement('div');el.className='timeline-item';
     el.innerHTML=`<div><div class="tl-date">${d.getMonth()+1}/${d.getDate()}<br><small style="font-size:12px">${d.getFullYear()}</small></div><div class="tl-day">${days[d.getDay()]}요일</div></div><div class="tl-content"><div class="tl-venue">${practiceEscape(gr.venue||'공연')}</div><div class="tl-pieces">${gr.pieces.map(t=>`<span class="tl-piece">${practiceEscape(t)}</span>`).join('')}</div></div>`;
+    gr.records.forEach(record=>performancePhotoControls(el.querySelector(".tl-content"),record,async()=>{saveAll();const ok=await flushChanges();renderTimeline();return ok;}));
     container.appendChild(el);
   });
 }
@@ -3892,6 +3894,7 @@ function renderPerfList() {
   [...tempPerformances].sort((a,b)=>new Date(b.date)-new Date(a.date)).forEach((p,i)=>{
     const el=document.createElement('div');el.className='perf-item';
     el.innerHTML=`<span class="perf-date">${practiceEscape(p.date)}</span><span class="perf-venue">${practiceEscape(p.venue||'-')}</span><button class="perf-del" onclick="delPerf(${i})">✕</button>`;
+    el.style.flexWrap="wrap";performancePhotoControls(el,p,renderPerfList);
     list.appendChild(el);
   });
 }
